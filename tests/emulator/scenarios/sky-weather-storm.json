@@ -1,0 +1,10 @@
+{
+  "name": "sky-weather-storm",
+  "group": "sky",
+  "description": "Style 1 with the weather sky in a storm: full clouds, strong wind and rain complications.",
+  "exampleStyle": 1,
+  "dataset": "storm",
+  "clock": {
+    "time": "16:10:00"
+  }
+}

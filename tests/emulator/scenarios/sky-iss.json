@@ -1,0 +1,13 @@
+{
+  "name": "sky-iss",
+  "group": "sky",
+  "description": "Style 1 with the ISS on the sky and the next pass at dusk.",
+  "exampleStyle": 1,
+  "settings": {
+    "CONFIG_SHOW_ISS": "true"
+  },
+  "clock": {
+    "time": "20:00:00"
+  },
+  "dataset": "mild"
+}

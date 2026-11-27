@@ -73,17 +73,16 @@ function recordRawMessage(batchIndex, batchTotal, dict) {
 
 // Buckets a flat {KEY: value} dict (as every send*() function used to
 // build a single one) into per-MESSAGE_TYPE chunks and queues them.
-// A key with no entry in KEY_TYPE_MAP is a bug (a key was added
-// without updating KEY_TYPE_MAP in message-schema.js) -- rather than silently dropping
-// it, it's logged and placed in SETTINGS so it still reaches the
-// watch instead of vanishing.
+// A key with no entry in KEY_TYPE_MAP is dropped and logged: either a key was added without updating
+// message-schema.js, or it is a retired key left in an older cached dict (LAST_FULL_COMPUTED_DICT) --
+// the watch no longer has an id for it and the whole message would be refused.
 function enqueueFlatDict(flatDict) {
   var buckets = {};
   Object.keys(flatDict).forEach(function (k) {
     var type = KEY_TYPE_MAP[k];
     if (type === undefined) {
-      console.log('eclipse-watch: no MSG_TYPE mapping for key ' + k + ', defaulting to SETTINGS -- update KEY_TYPE_MAP');
-      type = MSG_TYPE.SETTINGS;
+      console.log('eclipse-watch: no MSG_TYPE mapping for key ' + k + ', dropped');
+      return;
     }
     if (!buckets[type]) buckets[type] = {};
     buckets[type][k] = flatDict[k];

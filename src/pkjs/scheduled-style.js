@@ -31,6 +31,9 @@
 // and older missed ones are marked served without being applied.
 
 var settings = require('./settings/settings');
+var remapPresetPluginSlots = require('./settings/plugin-slot-remap').remapPresetPluginSlots;
+var otherPlatformSlotsInUse = require('./config/config-plugins').otherPlatformSlotsInUse;
+var PRIM_PLUGIN_TEXT = require('./config/primitive-ids-generated').PRIM_PLUGIN_TEXT;
 var getSetting = settings.getSetting;
 var setSetting = settings.setSetting;
 
@@ -126,6 +129,7 @@ var FIELD_MAP = {
   shadowAngle: ['CONFIG_SHADOW_ANGLE', 's'],
   centerCircleRadius: ['CONFIG_CENTER_CIRCLE_RADIUS', 's'],
   centerCircleColor: ['CONFIG_CENTER_CIRCLE_COLOR', 's'],
+  centerCircleOutline: ['CONFIG_CENTER_CIRCLE_OUTLINE', 's'],
   labelStyle: ['CONFIG_LABEL_STYLE', 's'],
   outlineStyle: ['CONFIG_OUTLINE_ENABLED', 's'],
   customBgValue: ['CONFIG_CUSTOM_BG', 's'],
@@ -152,6 +156,8 @@ var FIELD_MAP = {
   bottomMiddleLine2Color: ['CONFIG_BOTTOM_MIDDLE_LINE2_COLOR', 's'],
   stepGoal: ['CONFIG_STEP_GOAL', 's'],
   drawFeaturesBeneathHands: ['CONFIG_DRAW_FEATURES_BENEATH_HANDS', 'b'],
+  shakeHandsTranslucent: ['CONFIG_SHAKE_HANDS_TRANSLUCENT', 'b'],
+  btLostVibe: ['CONFIG_BT_LOST_VIBE', 's'],
   bgAnimMode: ['CONFIG_BG_ANIM_MODE', 's'],
   shakeAnimMode: ['CONFIG_SHAKE_ANIM_MODE', 's'],
   shakeLabelSeconds: ['CONFIG_SHAKE_LABEL_SECONDS', 's']
@@ -219,6 +225,14 @@ function toStored(kind, v) {
 function applyPreset(preset) {
   var written = 0;
   var id;
+  // The slot table is shared by every platform: merge the style's plugin sources into it instead of replacing it.
+  if (preset && Object.prototype.toString.call(preset.__pluginSlots) === '[object Array]') {
+    var curSlots = [];
+    try { curSlots = JSON.parse(getSetting('CONFIG_PLUGIN_SLOTS', '[]')); } catch (e) { curSlots = []; }
+    var merged = remapPresetPluginSlots(preset, curSlots, otherPlatformSlotsInUse(require('./platform').suffix), PRIM_PLUGIN_TEXT);
+    preset = merged.preset;
+    preset.__pluginSlots = merged.slots;
+  }
   var bottom = normalizeBottomStyle(
     preset.bottomStyleValue !== undefined ? preset.bottomStyleValue : getSetting('CONFIG_BOTTOM_STYLE', 'digital'));
 

@@ -142,6 +142,18 @@ static void comms_data_applied(CommsChangeFlags changes, void *context) {
   watchface_ui_refresh_status(true);
 }
 
+static void app_connection_handler(bool connected) {
+  Layer *features = layout_controller_features_layer();
+  if (features) features_layer_refresh_values(features);
+  if (connected) return;
+  switch (s_data.bt_lost_vibe) {
+    case 1: vibes_short_pulse(); break;
+    case 2: vibes_double_pulse(); break;
+    case 3: vibes_long_pulse(); break;
+    default: break;
+  }
+}
+
 void app_controller_init(void) {
   // The MESSAGE_KEY_MESSAGE_TYPE + MK_* assumption the decoder relies on
   // is now verified where it can be checked for free: at generation
@@ -180,10 +192,12 @@ void app_controller_init(void) {
   feature_refresh_start();
 
   comms_init(&s_data, comms_data_applied, NULL);
+  connection_service_subscribe((ConnectionHandlers){ .pebble_app_connection_handler = app_connection_handler });
   battery_saver_controller_update();
 }
 
 void app_controller_deinit(void) {
+  connection_service_unsubscribe();
   battery_saver_controller_deinit();
   time_service_deinit();
   input_deinit();

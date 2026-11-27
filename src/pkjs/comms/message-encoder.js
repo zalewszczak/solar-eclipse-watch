@@ -17,6 +17,10 @@ var settings = require('../settings/settings');
 var getSetting = settings.getSetting;
 var settingsCodecs = require('../settings/settings-codecs');
 var scheduledStyle = require('../scheduled-style');
+var phoneSlots = require('./phone-slots');
+var platform = require('../platform');
+var phoneMedia = require('../plugins/phone-media');
+var PRIM = require('../config/primitive-ids-generated');
 var clampFontId = settingsCodecs.clampFontId;
 var clockFontCode = settingsCodecs.clockFontCode;
 var tempUnitCode = settingsCodecs.tempUnitCode;
@@ -44,6 +48,8 @@ var shadowAngleCode = settingsCodecs.shadowAngleCode;
 var bigAnalogMarkerStyleCode = settingsCodecs.bigAnalogMarkerStyleCode;
 var bitmapMarkerTransparentCode = settingsCodecs.bitmapMarkerTransparentCode;
 var drawFeaturesBeneathHandsCode = settingsCodecs.drawFeaturesBeneathHandsCode;
+var shakeHandsTranslucentCode = settingsCodecs.shakeHandsTranslucentCode;
+var btLostVibeCode = settingsCodecs.btLostVibeCode;
 var clampInt = settingsCodecs.clampInt;
 var customMarkerStyleCode = settingsCodecs.customMarkerStyleCode;
 var customMarkerBorderCode = settingsCodecs.customMarkerBorderCode;
@@ -181,14 +187,12 @@ var formatAltitudeDisplay = weatherNormalize.formatAltitudeDisplay;
 var altitudeGradientColorByte = weatherNormalize.altitudeGradientColorByte;
 var weatherIconCategory = weatherNormalize.weatherIconCategory;
 var weatherConditionColorByte = weatherNormalize.weatherConditionColorByte;
-var featureDisplay = require('../astronomy/feature-display');
 var primitiveDecompose = require('../config/primitive-decompose');
 var primitiveIdSequenceForContent = primitiveDecompose.primitiveIdSequenceForContent;
 var primitiveAuxSequenceForContent = primitiveDecompose.primitiveAuxSequenceForContent;
 var normalizePrimitiveSequence = primitiveDecompose.normalizePrimitiveSequence;
 var normalizePrimitiveAux = primitiveDecompose.normalizePrimitiveAux;
 var parseCustomPrimsSetting = primitiveDecompose.parseCustomPrimsSetting;
-var pluginManager = require('../plugins/plugin-manager');
 var messageQueue = require('./message-queue');
 var enqueueFlatDict = messageQueue.enqueueFlatDict;
 
@@ -284,12 +288,7 @@ function skyFieldsDict(sky, cloudGrid, moonPhase, riseSet, meteorShower, cloudAl
     'MOON_RISE': toEpoch(riseSet.moon.rise),
     'MOON_SET': toEpoch(riseSet.moon.set),
     'METEOR_INTENSITY': meteorShower ? meteorShower.intensity : 0,
-    'METEOR_SHOWER_NAME': meteorShower ? meteorShower.name : '',
-    // Feature-facing display text/colours (primitive features read these strings).
-    'MOON_PHASE_DISPLAY': featureDisplay.formatMoonPhaseDisplay(moonPhase.illuminatedPct, moonPhase.waxing),
-    'SATURN_RINGS_DISPLAY': featureDisplay.formatSaturnRingsDisplay(sky.saturnRingOpenPct),
-    'METEOR_DISPLAY': featureDisplay.formatMeteorDisplay(meteorShower ? meteorShower.intensity : 0, meteorShower ? meteorShower.name : ''),
-    'METEOR_COLOR': featureDisplay.meteorGradientColorByte(meteorShower ? meteorShower.intensity : 0)
+    'METEOR_SHOWER_NAME': meteorShower ? meteorShower.name : ''
   };
 }
 
@@ -453,6 +452,34 @@ function colorsBytes() {
   ];
 }
 
+function populateFeatureFields(dict) {
+  // Layout + slot table, always sent together: the slot numbers in the ids index into the table.
+  // A round screen has no corners, so they get no slots (the table budget goes to the edge lines).
+  var edgeSeqs = edgeSequences();
+  var cornerSeqs = cornerSequences();
+  var cornerIds = concatField(cornerSeqs, 'ids'), cornerAux = concatField(cornerSeqs, 'aux');
+  var edgeIds = concatField(edgeSeqs, 'ids'), edgeAux = concatField(edgeSeqs, 'aux'); // 8 slots x 10
+  var needIds = (platform.round ? [] : cornerIds).concat(edgeIds), needAux = (platform.round ? [] : cornerAux).concat(edgeAux);
+  phoneMedia.setNeeds(phoneMedia.needsFromPrimitiveIds(needIds, PRIM, needAux)); // subscribe only to what the layout shows
+  var all = phoneSlots.compile(platform.round ? edgeIds : cornerIds.concat(edgeIds),
+                               platform.round ? edgeAux : cornerAux.concat(edgeAux));
+  var cn = cornerIds.length;
+  dict['CORNER_PRIMITIVE_IDS'] = platform.round ? cornerIds : all.ids.slice(0, cn); // 4 slots x 10, TL,TR,BL,BR
+  dict['CORNER_PRIMITIVE_AUX'] = platform.round ? cornerAux : all.aux.slice(0, cn);
+  dict['EDGE_LINE_PRIMITIVE_IDS'] = platform.round ? all.ids : all.ids.slice(cn);
+  dict['EDGE_LINE_PRIMITIVE_AUX'] = platform.round ? all.aux : all.aux.slice(cn);
+  dict['PHONE_SLOTS'] = all.bytes;
+  phoneMedia.fill(dict); // MEDIA_INFO while a music complication is shown
+}
+
+// Only the layout ids and the slot table (plugin text, a unit change): the watch re-reads its
+// complications without re-applying any of the other settings.
+function sendFeatureFields() {
+  var dict = {};
+  populateFeatureFields(dict);
+  enqueueFlatDict(dict);
+}
+
 // Populates every settings-derived AppMessage field (all ~148 of
 // them) into `dict`, reading current values fresh from localStorage
 // each time -- no send-related side effects of its own (no cache
@@ -466,19 +493,11 @@ function populateSettingsFields(dict) {
   // to gate them behind DATA_VALID or wait for a full refresh cycle.
   dict['COLORS'] = colorsBytes();
   dict['WEATHER_ICON_STYLE'] = weatherIconStyleCode();
-  dict['AQI_UNIT'] = aqiUnitCode();
-  dict['ALTITUDE_UNIT'] = altitudeUnitCode();
   dict['SHADOW_ANGLE'] = shadowAngleCode();
   dict['MARKER_RINGS'] = markerRingsBytes();
   dict['HANDS'] = handsBytes();
   dict['EDGE_LINE_COLOR_MODE'] = edgeLinesBytes(); // primitive-only slot color modes
-  var edgeSeqs = edgeSequences();
-  dict['EDGE_LINE_PRIMITIVE_IDS'] = concatField(edgeSeqs, 'ids'); // 8 slots x 10
-  dict['EDGE_LINE_PRIMITIVE_AUX'] = concatField(edgeSeqs, 'aux');
-  var cornerSeqs = cornerSequences();
-  dict['CORNER_PRIMITIVE_IDS'] = concatField(cornerSeqs, 'ids'); // 4 slots x 10, TL,TR,BL,BR
-  dict['CORNER_PRIMITIVE_AUX'] = concatField(cornerSeqs, 'aux');
-  dict['PLUGIN_TEXTS'] = pluginManager.textsBytes();
+  populateFeatureFields(dict);
   // SETTINGS_U8_BLOB: 36 single-byte settings copied verbatim into the watch's settings
   // block (struct EclipseData's anonymous block). ORDER = struct member order; keep in
   // sync with eclipse_data.h and the SETTINGS_BLOCK_LEN assert in comms_decoder.c.
@@ -493,6 +512,7 @@ function populateSettingsFields(dict) {
     cornerFontCode() & 255,
     centerCircleRadiusCode() & 255,
     centerCircleColorCode() & 255,
+    settingsCodecs.centerCircleOutlineCode() & 255,
     bitmapMarkerTransparentCode() & 255,
     customHourInnerThicknessCode() & 255,
     customSecInnerThicknessCode() & 255,
@@ -518,6 +538,9 @@ function populateSettingsFields(dict) {
     showMajorStarsCode() & 255,
     auroraEnabledCode() & 255,
     nightSchemeEnabledCode() & 255,
+    shakeHandsTranslucentCode() & 255,
+    btLostVibeCode() & 255,
+    settingsCodecs.fisheyeSkyCode() & 255,
     tightMask & 255, (tightMask >> 8) & 255
   ];
   // Legacy CORNER_CONTENT/EDGE_LINES are never emitted: feature ids stay on the phone.
@@ -621,6 +644,7 @@ function sendFlatDict(dict) {
 
 
 function sendInvalid(errorCode) {
+  phoneSlots.applyInvalid(errorCode);
   sendFlatDict({ 'DATA_VALID': 0, 'ERROR_CODE': errorCode || 0 });
 }
 
@@ -653,195 +677,49 @@ function issFieldsDict(issPos, issErrorCode) {
 // already showing alone" -- a transient network hiccup no longer
 // wipes out the last known-good reading the way sending an
 // unconditional 0 used to.
-// Packs one display string per forecast slot into 6-byte NUL-padded records (15 slots, the
-// watch's forecast_temp_display layout) so they travel as one blob instead of 15 keys.
-function forecastDisplayBytes(temps, unitCode) {
-  var out = [];
-  for (var i = 0; i < 15; i++) {
-    var str = (i < temps.length) ? String(formatTempDisplay(temps[i], unitCode)) : '';
-    for (var j = 0; j < 6; j++) out.push(j < 5 && j < str.length ? (str.charCodeAt(j) & 255) : 0);
-  }
-  return out;
-}
-
+// Aurora fields only: the Space-view/aurora overlay still reads them on the watch. Everything else
+// the extra weather carries (pressure, wind direction, dew point, air quality, altitude, forecast ...)
+// is turned into text by comms/phone-slots.js and never travels as raw values.
+//
+// Fields sourced from a live network fetch are OMITTED when that value is null/not a number, so a
+// transient network hiccup does not wipe the last known-good reading on the watch.
 function extraWeatherFieldsDict(extra) {
   extra = extra || {};
-  var dict = {
-    // -32000 = sentinel for "no altitude available" (many phones don't
-    // report GPS altitude, and manual-coordinates mode never has it --
-    // see getLocation()). A real altitude can legitimately be negative
-    // (Death Valley, the Dead Sea shore) or exactly 0 (sea level), so
-    // those can't double as the "missing" signal the way they might
-    // elsewhere -- this needs its own out-of-range sentinel instead.
-    // Always sent (never omitted): unlike the fields below, "no GPS
-    // altitude" is a stable fact about this phone/location, not a
-    // transient fetch failure to protect a previous reading from.
-    'ALTITUDE_M': (typeof extra.altitudeMeters === 'number') ? Math.round(extra.altitudeMeters) : -32000
-  };
-  if (typeof extra.altitudeMeters === 'number') {
-    // Not sent for the -32000/"unavailable" case: the watch keeps its own N/A handling.
-    dict['ALTITUDE_DISPLAY'] = formatAltitudeDisplay(extra.altitudeMeters, altitudeUnitCode());
-    dict['ALTITUDE_COLOR'] = altitudeGradientColorByte(extra.altitudeMeters);
-  }
-  if (typeof extra.windDirDeg === 'number') dict['WIND_DIR_DEG'] = Math.round(extra.windDirDeg);
-  if (typeof extra.dewPointC === 'number') {
-    dict['DEW_POINT_C'] = Math.round(extra.dewPointC);
-    dict['DEW_POINT_DISPLAY'] = formatTempDisplay(extra.dewPointC, tempUnitCode()); // no colour: never a gradient
-  }
-  if (typeof extra.pressureHpa === 'number') {
-    dict['PRESSURE_HPA'] = Math.round(extra.pressureHpa);
-    dict['PRESSURE_DISPLAY'] = formatPressureDisplay(extra.pressureHpa);
-    dict['PRESSURE_COLOR'] = pressureGradientColorByte(extra.pressureHpa);
-  }
-  if (typeof extra.aqiUs === 'number') dict['AQI_US'] = extra.aqiUs;
-  if (typeof extra.aqiEu === 'number') dict['AQI_EU'] = extra.aqiEu;
-  if (typeof extra.aqiUs === 'number' || typeof extra.aqiEu === 'number') {
-    var aqiValue = aqiUnitCode() === 1 ? extra.aqiEu : extra.aqiUs;
-    if (typeof aqiValue === 'number') {
-      dict['AQI_DISPLAY'] = formatAqiDisplay(aqiValue);
-      dict['AQI_COLOR'] = aqiGradientColorByte(aqiValue, aqiUnitCode());
-    }
-  }
-  // x10 -- same convention as every other _x10/_decideg field. Kp is
-  // fractional (thirds: .00/.33/.67), hence the scaling rather than
-  // sending it as a plain 0-9 integer.
-  if (typeof extra.auroraKpX10 === 'number') {
-    dict['AURORA_KP_X10'] = extra.auroraKpX10;
-    dict['AURORA_KP_DISPLAY'] = featureDisplay.formatAuroraKpDisplay(extra.auroraKpX10);
-    dict['AURORA_KP_COLOR'] = featureDisplay.auroraGradientColorByte(extra.auroraKpX10);
-  }
+  var dict = {};
+  if (typeof extra.auroraKpX10 === 'number') dict['AURORA_KP_X10'] = extra.auroraKpX10;
   if (typeof extra.auroraVisibilityPct === 'number') dict['AURORA_VISIBILITY_PCT'] = extra.auroraVisibilityPct;
   // Always sent, same reasoning as ISS_ERROR_CODE above.
   dict['AURORA_ERROR_CODE'] = extra.auroraErrorCode || 0;
-  // "Weather in N hours/days" -- sent as byte arrays, one entry per forecast slot: 1h
-  // through 6h ahead, 1 through 3 days ahead, then 7h-12h ahead (indices 0-5, 6-8, 9-14;
-  // content id - 87 either way, same index eclipse_data.h's own
-  // forecast_temp_c/forecast_condition use). Only sent when the
-  // daily-forecast fetch that produced them actually succeeded, same
-  // reasoning as every other field here -- a transient failure
-  // shouldn't wipe out the watch's last known-good forecast.
-  // forecast_temp_c can't go through as a plain signed byte (AppMessage
-  // byte-array tuples are unsigned), so each value is offset by +50
-  // celsius first; 255 is the "not available" sentinel for a single
-  // entry within an otherwise-successful fetch (see forecastTempC's own
-  // per-index null check in weather.js).
-  if (extra.forecastTempC) {
-    // FORECAST blob (4 x 15 bytes, decoded by comms_decoder.c): temp C with a +50 offset
-    // (AppMessage byte arrays are unsigned; 255 = this entry unavailable), packed temp
-    // colour, condition, icon category (same function as WEATHER_ICON_CATEGORY, neutral 50%
-    // cloud guess). An unavailable slot's display text is '' ("nothing to show").
-    var n = extra.forecastTempC.length;
-    var cond = extra.forecastCondition || [];
-    var fTemp = [], fColor = [], fCond = [], fIcon = [];
-    for (var fi = 0; fi < n; fi++) {
-      var fc = extra.forecastTempC[fi];
-      var cc = (typeof cond[fi] === 'number') ? cond[fi] : 0;
-      fTemp.push((typeof fc === 'number') ? Math.max(0, Math.min(255, Math.round(fc) + 50)) : 255);
-      fColor.push(tempGradientColorByte(fc));
-      fCond.push(cc);
-      fIcon.push(weatherIconCategory(cc, 50));
-    }
-    dict['FORECAST'] = fTemp.concat(fColor, fCond, fIcon);
-    dict['FORECAST_TEMP_DISPLAYS'] = forecastDisplayBytes(extra.forecastTempC, tempUnitCode());
-  }
   return dict;
 }
 
-// Feature-facing weather fields shared by both full-data sends: the display strings and
-// gradient colours the primitive features show (formatted here, in the user's units), the
-// location name, the PKJS-chosen weather icon category/colour and the colour blobs whose
-// order must match WEATHER_CLOUD_BLOB_OFFSETS / WEATHER_MAIN_BLOB_OFFSETS in comms_decoder.c.
-// The eclipse-window CLOUD_COVER/VIS_SCORE keys stay as the sends set them.
+// The weather condition icon is still drawn by the watch (day/night art depends on the watch clock), so
+// its category and colour travel as raw bytes; every text value is in the phone slots.
 function addFeatureWeatherFields(dict, o) {
-  dict['LOCATION_NAME'] = o.locationName || '';
-  if (o.haveCloudData) {
-    var cloudColor = overcastGrayColorByte(o.displayCloudPct);
-    dict['WEATHER_CLOUD_U8_BLOB'] = [cloudColor, cloudColor]; // [cloud_cover_color, vis_score_color]
-    dict['CLOUD_COVER_DISPLAY'] = formatPercentDisplay(o.displayCloudPct);
-    dict['VIS_SCORE_DISPLAY'] = formatPercentDisplay(100 - o.displayCloudPct);
-  }
-  if (o.weatherOk) {
-    var unit = tempUnitCode();
-    // [current_temp, temp_high, temp_low, feels_like, uv_daily, uv_current, rain_chance, humidity, wind_speed]
-    dict['WEATHER_MAIN_U8_BLOB'] = [
-      tempGradientColorByte(o.tempC), tempGradientColorByte(o.tempHighC), tempGradientColorByte(o.tempLowC),
-      tempGradientColorByte(apparentTempC(o.tempC, o.windSpeedKmh, o.humidityPct)),
-      uvGradientColorByte(o.uvIndexMax), uvGradientColorByte(o.uvIndexCurrent),
-      percentGradientColorByte(o.rainChancePct), percentGradientColorByte(o.humidityPct),
-      windSpeedGradientColorByte(o.windSpeedKmh)
-    ];
-    if (o.haveCloudData) {
-      dict['WEATHER_ICON_CATEGORY'] = weatherIconCategory(o.condition || 0, o.displayCloudPct);
-      dict['WEATHER_ICON_COLOR'] = weatherConditionColorByte(o.condition || 0, o.displayCloudPct, o.rainChancePct);
-    }
-    dict['CURRENT_TEMP_DISPLAY'] = formatTempDisplay(o.tempC, unit);
-    dict['TEMP_HIGH_DISPLAY'] = formatTempDisplay(o.tempHighC, unit);
-    dict['TEMP_LOW_DISPLAY'] = formatTempDisplay(o.tempLowC, unit);
-    dict['FEELS_LIKE_DISPLAY'] = formatTempDisplay(apparentTempC(o.tempC, o.windSpeedKmh, o.humidityPct), unit);
-    dict['UV_DAILY_DISPLAY'] = formatUvDisplay(o.uvIndexMax);
-    dict['UV_CURRENT_DISPLAY'] = formatUvDisplay(o.uvIndexCurrent);
-    dict['RAIN_CHANCE_DISPLAY'] = formatPercentDisplay(o.rainChancePct);
-    dict['HUMIDITY_DISPLAY'] = formatPercentDisplay(o.humidityPct);
-    dict['WIND_SPEED_DISPLAY'] = formatWindSpeedDisplay(o.windSpeedKmh, windSpeedUnitCode());
+  if (o.weatherOk && o.haveCloudData) {
+    dict['WEATHER_ICON_CATEGORY'] = weatherIconCategory(o.condition || 0, o.displayCloudPct);
+    dict['WEATHER_ICON_COLOR'] = weatherConditionColorByte(o.condition || 0, o.displayCloudPct, o.rainChancePct);
   }
 }
 
-// ---- unit changes without a weather refresh -----------------------------------------
-//
-// The *_DISPLAY strings that depend on a unit setting (temperatures, wind speed, altitude,
-// air quality scale) are formatted here when weather is sent, so changing a unit would show
-// on the watch only after the next weather push. The raw inputs of the last push are
-// remembered (LAST_UNIT_INPUTS) so the strings can be re-formatted the moment a unit changes.
-var UNIT_INPUTS_KEY = 'LAST_UNIT_INPUTS';
-function rememberUnitInputs(o) {
-  try {
-    var e = o.extraWeather || {};
-    localStorage.setItem(UNIT_INPUTS_KEY, JSON.stringify({
-      ok: !!o.weatherOk, tempC: o.tempC, highC: o.tempHighC, lowC: o.tempLowC, humidity: o.humidityPct, windKmh: o.windSpeedKmh,
-      dewC: e.dewPointC, altM: e.altitudeMeters, forecastTempC: e.forecastTempC, aqiUs: e.aqiUs, aqiEu: e.aqiEu
-    }));
-  } catch (err) { /* storage unavailable: units then apply with the next weather push */ }
+// Remembers what the phone slots were built from (comms/phone-slots.js keeps the raw snapshot).
+function snapshotWeather(o) {
+  var w = {
+    condition: o.weatherCondition, tempC: o.weatherTempC, tempHighC: o.tempHighC, tempLowC: o.tempLowC,
+    uvIndexMax: o.uvIndexMax, uvIndexCurrent: o.uvIndexCurrent, rainChancePct: o.rainChancePct,
+    humidityPct: o.humidityPct, windSpeedKmh: o.windSpeedKmh, currentCloudPct: o.currentCloudPct
+  };
+  phoneSlots.applyWeather({
+    weather: w, weatherOk: o.weatherOk, locationName: o.locationName, headlineSources: o.headlineSources,
+    headlineCloud: o.headlineCloud, extraWeather: o.extraWeather,
+    astro: { moonPhase: o.moonPhase, saturnRingOpenPct: o.saturnRingOpenPct, meteorShower: o.meteorShower }
+  });
 }
-function unitDisplayDict() {
-  var raw = null;
-  try { raw = JSON.parse(localStorage.getItem(UNIT_INPUTS_KEY)); } catch (err) { return null; }
-  if (!raw || typeof raw !== 'object') return null;
-  var dict = {}, tempUnit = tempUnitCode();
-  if (raw.ok) {
-    dict['CURRENT_TEMP_DISPLAY'] = formatTempDisplay(raw.tempC, tempUnit);
-    dict['TEMP_HIGH_DISPLAY'] = formatTempDisplay(raw.highC, tempUnit);
-    dict['TEMP_LOW_DISPLAY'] = formatTempDisplay(raw.lowC, tempUnit);
-    dict['FEELS_LIKE_DISPLAY'] = formatTempDisplay(apparentTempC(raw.tempC, raw.windKmh, raw.humidity), tempUnit);
-    dict['WIND_SPEED_DISPLAY'] = formatWindSpeedDisplay(raw.windKmh, windSpeedUnitCode());
-  }
-  if (typeof raw.dewC === 'number') dict['DEW_POINT_DISPLAY'] = formatTempDisplay(raw.dewC, tempUnit);
-  if (typeof raw.altM === 'number') dict['ALTITUDE_DISPLAY'] = formatAltitudeDisplay(raw.altM, altitudeUnitCode());
-  if (Array.isArray(raw.forecastTempC)) {
-    dict['FORECAST_TEMP_DISPLAYS'] = forecastDisplayBytes(raw.forecastTempC, tempUnit);
-  }
-  if (typeof raw.aqiUs === 'number' || typeof raw.aqiEu === 'number') {
-    var aqiUnit = aqiUnitCode();
-    var aqiValue = aqiUnit === 1 ? raw.aqiEu : raw.aqiUs;
-    if (typeof aqiValue === 'number') {
-      dict['AQI_DISPLAY'] = formatAqiDisplay(aqiValue);
-      dict['AQI_COLOR'] = aqiGradientColorByte(aqiValue, aqiUnit);
-    }
-  }
-  return Object.keys(dict).length ? dict : null;
-}
-// Sends the re-formatted strings and updates the cached full dict, so a later resend of it
-// does not bring the old units back. Returns false when nothing was sent yet.
+
+// A unit setting changed: the slot table is compiled from the snapshot on every settings push, so
+// pushing the settings is all it takes. Returns false when nothing was sent yet.
 function resendUnitDisplays() {
-  var dict = unitDisplayDict();
-  if (!dict) return false;
-  try {
-    var cached = JSON.parse(localStorage.getItem('LAST_FULL_COMPUTED_DICT'));
-    if (cached && typeof cached === 'object') {
-      Object.keys(dict).forEach(function (k) { cached[k] = dict[k]; });
-      localStorage.setItem('LAST_FULL_COMPUTED_DICT', JSON.stringify(cached));
-    }
-  } catch (err) { /* nothing cached yet */ }
-  enqueueFlatDict(dict);
+  sendFeatureFields();
   return true;
 }
 
@@ -889,24 +767,15 @@ function sendNoEclipseToday(sky, cloudGrid, headlineCloud, headlineSources, loca
   }
   if (weatherOk) {
     dict['WEATHER_CONDITION'] = weatherCondition || 0;
-    dict['WEATHER_TEMP_C'] = (typeof weatherTempC === 'number') ? Math.round(weatherTempC) : 0;
-    dict['WEATHER_TEMP_HIGH_C'] = (typeof tempHighC === 'number') ? Math.round(tempHighC) : 0;
-    dict['WEATHER_TEMP_LOW_C'] = (typeof tempLowC === 'number') ? Math.round(tempLowC) : 0;
-    dict['UV_INDEX_X10'] = (typeof uvIndexMax === 'number') ? Math.round(Math.max(0, Math.min(25.5, uvIndexMax)) * 10) : 0;
-    dict['UV_INDEX_CURRENT_X10'] = (typeof uvIndexCurrent === 'number') ? Math.round(Math.max(0, Math.min(25.5, uvIndexCurrent)) * 10) : 0;
-    dict['RAIN_CHANCE_PCT'] = (typeof rainChancePct === 'number') ? Math.round(rainChancePct) : 0;
-    dict['HUMIDITY_PCT'] = (typeof humidityPct === 'number') ? Math.round(humidityPct) : 0;
-    dict['WIND_SPEED_KMH'] = (typeof windSpeedKmh === 'number') ? Math.round(windSpeedKmh) : 0;
     dict['WEATHER_LAST_UPDATE'] = Math.floor(Date.now() / 1000);
   }
-  addFeatureWeatherFields(dict, {
-    locationName: locationName, haveCloudData: haveCloudData, displayCloudPct: displayCloudPct, weatherOk: weatherOk,
-    condition: weatherCondition, tempC: weatherTempC, tempHighC: tempHighC, tempLowC: tempLowC,
-    uvIndexMax: uvIndexMax, uvIndexCurrent: uvIndexCurrent, rainChancePct: rainChancePct,
-    humidityPct: humidityPct, windSpeedKmh: windSpeedKmh, extraWeather: extraWeather
-  });
-  rememberUnitInputs({ weatherOk: weatherOk, tempC: weatherTempC, tempHighC: tempHighC, tempLowC: tempLowC,
-    humidityPct: humidityPct, windSpeedKmh: windSpeedKmh, extraWeather: extraWeather });
+  addFeatureWeatherFields(dict, { haveCloudData: haveCloudData, displayCloudPct: displayCloudPct, weatherOk: weatherOk,
+    condition: weatherCondition, rainChancePct: rainChancePct });
+  snapshotWeather({ weatherOk: weatherOk, locationName: locationName, headlineSources: headlineSources, headlineCloud: headlineCloud,
+    weatherCondition: weatherCondition, weatherTempC: weatherTempC, tempHighC: tempHighC, tempLowC: tempLowC,
+    uvIndexMax: uvIndexMax, uvIndexCurrent: uvIndexCurrent, rainChancePct: rainChancePct, humidityPct: humidityPct,
+    windSpeedKmh: windSpeedKmh, currentCloudPct: currentCloudPct, extraWeather: extraWeather,
+    moonPhase: moonPhase, saturnRingOpenPct: sky.saturnRingOpenPct, meteorShower: meteorShower });
   var sky_ = skyFieldsDict(sky, cloudGrid, moonPhase, riseSet, meteorShower, cloudAltitudePct, sunRiseTomorrow, stars);
   Object.keys(sky_).forEach(function (k) { dict[k] = sky_[k]; });
   var extraW_ = extraWeatherFieldsDict(extraWeather);
@@ -946,24 +815,15 @@ function sendEclipseData(result, sky, cloudGrid, headlineCloud, headlineSources,
   }
   if (weatherOk) {
     dict['WEATHER_CONDITION'] = weatherCondition || 0;
-    dict['WEATHER_TEMP_C'] = (typeof weatherTempC === 'number') ? Math.round(weatherTempC) : 0;
-    dict['WEATHER_TEMP_HIGH_C'] = (typeof tempHighC === 'number') ? Math.round(tempHighC) : 0;
-    dict['WEATHER_TEMP_LOW_C'] = (typeof tempLowC === 'number') ? Math.round(tempLowC) : 0;
-    dict['UV_INDEX_X10'] = (typeof uvIndexMax === 'number') ? Math.round(Math.max(0, Math.min(25.5, uvIndexMax)) * 10) : 0;
-    dict['UV_INDEX_CURRENT_X10'] = (typeof uvIndexCurrent === 'number') ? Math.round(Math.max(0, Math.min(25.5, uvIndexCurrent)) * 10) : 0;
-    dict['RAIN_CHANCE_PCT'] = (typeof rainChancePct === 'number') ? Math.round(rainChancePct) : 0;
-    dict['HUMIDITY_PCT'] = (typeof humidityPct === 'number') ? Math.round(humidityPct) : 0;
-    dict['WIND_SPEED_KMH'] = (typeof windSpeedKmh === 'number') ? Math.round(windSpeedKmh) : 0;
     dict['WEATHER_LAST_UPDATE'] = Math.floor(Date.now() / 1000);
   }
-  addFeatureWeatherFields(dict, {
-    locationName: locationName, haveCloudData: haveCloudData, displayCloudPct: displayCloudPct, weatherOk: weatherOk,
-    condition: weatherCondition, tempC: weatherTempC, tempHighC: tempHighC, tempLowC: tempLowC,
-    uvIndexMax: uvIndexMax, uvIndexCurrent: uvIndexCurrent, rainChancePct: rainChancePct,
-    humidityPct: humidityPct, windSpeedKmh: windSpeedKmh, extraWeather: extraWeather
-  });
-  rememberUnitInputs({ weatherOk: weatherOk, tempC: weatherTempC, tempHighC: tempHighC, tempLowC: tempLowC,
-    humidityPct: humidityPct, windSpeedKmh: windSpeedKmh, extraWeather: extraWeather });
+  addFeatureWeatherFields(dict, { haveCloudData: haveCloudData, displayCloudPct: displayCloudPct, weatherOk: weatherOk,
+    condition: weatherCondition, rainChancePct: rainChancePct });
+  snapshotWeather({ weatherOk: weatherOk, locationName: locationName, headlineSources: headlineSources, headlineCloud: headlineCloud,
+    weatherCondition: weatherCondition, weatherTempC: weatherTempC, tempHighC: tempHighC, tempLowC: tempLowC,
+    uvIndexMax: uvIndexMax, uvIndexCurrent: uvIndexCurrent, rainChancePct: rainChancePct, humidityPct: humidityPct,
+    windSpeedKmh: windSpeedKmh, currentCloudPct: currentCloudPct, extraWeather: extraWeather,
+    moonPhase: moonPhase, saturnRingOpenPct: sky.saturnRingOpenPct, meteorShower: meteorShower });
   var sky_ = skyFieldsDict(sky, cloudGrid, moonPhase, riseSet, meteorShower, cloudAltitudePct, sunRiseTomorrow, stars);
   Object.keys(sky_).forEach(function (k) { dict[k] = sky_[k]; });
   var extraW_ = extraWeatherFieldsDict(extraWeather);
@@ -973,31 +833,20 @@ function sendEclipseData(result, sky, cloudGrid, headlineCloud, headlineSources,
   sendFlatDict(dict);
 }
 
-// Settings-page "Fake weather" debug panel: the raw slider values (wire key names, as the
-// page builds them) go out unchanged, plus the display strings/colours the primitive
-// features read, derived from them. Enqueued as-is; nothing is persisted.
+// Settings-page "Fake weather" debug panel: the raw slider values (wire key names, as the page
+// builds them) feed the phone snapshot, so the fake values show through the same slots as real ones.
+// Only the watch-drawn weather icon and the sky/aurora fields travel as raw values.
 function sendFakeWeather(v) {
-  var dict = {};
-  Object.keys(v).forEach(function (k) { dict[k] = v[k]; });
-  dict['DATA_VALID'] = 1;
   var cloud = typeof v.CLOUD_COVER === 'number' && !isNaN(v.CLOUD_COVER) ? v.CLOUD_COVER : 0;
-  var windSpeedKmh = v.WIND_SPEED_KMH, humidityPct = v.HUMIDITY_PCT;
-  var extra = extraWeatherFieldsDict({
-    windDirDeg: v.WIND_DIR_DEG, dewPointC: v.DEW_POINT_C, pressureHpa: v.PRESSURE_HPA,
-    pressureTrend: v.PRESSURE_TREND, aqiUs: v.AQI_US, aqiEu: v.AQI_EU
-  });
-  delete extra['AURORA_ERROR_CODE'];
-  delete extra['ALTITUDE_M'];
-  var feature = {};
-  addFeatureWeatherFields(feature, {
-    locationName: '', haveCloudData: true, displayCloudPct: cloud, weatherOk: true,
-    condition: v.WEATHER_CONDITION, tempC: v.WEATHER_TEMP_C, tempHighC: v.WEATHER_TEMP_HIGH_C, tempLowC: v.WEATHER_TEMP_LOW_C,
-    uvIndexMax: v.UV_INDEX_X10 / 10, uvIndexCurrent: v.UV_INDEX_CURRENT_X10 / 10, rainChancePct: v.RAIN_CHANCE_PCT,
-    humidityPct: humidityPct, windSpeedKmh: windSpeedKmh
-  });
-  delete feature['LOCATION_NAME'];
-  [extra, feature].forEach(function (part) { Object.keys(part).forEach(function (k) { dict[k] = part[k]; }); });
-  enqueueFlatDict(dict);
+  phoneSlots.applyFake(v);
+  var dict = { 'DATA_VALID': 1 };
+  if (typeof v.WEATHER_CONDITION === 'number') dict['WEATHER_CONDITION'] = v.WEATHER_CONDITION;
+  dict['CLOUD_COVER'] = cloud;
+  dict['VIS_SCORE'] = 100 - cloud;
+  addFeatureWeatherFields(dict, { haveCloudData: true, displayCloudPct: cloud, weatherOk: true,
+    condition: v.WEATHER_CONDITION, rainChancePct: v.RAIN_CHANCE_PCT });
+  dict['WEATHER_LAST_UPDATE'] = Math.floor(Date.now() / 1000);
+  sendFlatDict(dict); // also carries the freshly compiled slot table
 }
 
 module.exports = {
@@ -1007,6 +856,7 @@ module.exports = {
   sendNoEclipseToday: sendNoEclipseToday,
   sendFakeWeather: sendFakeWeather,
   resendUnitDisplays: resendUnitDisplays,
+  sendFeatureFields: sendFeatureFields,
   buildFullKeysetDict: buildFullKeysetDict,
   overheadObjectsBytes: overheadObjectsBytes,
   activePrimitiveIds: activePrimitiveIds

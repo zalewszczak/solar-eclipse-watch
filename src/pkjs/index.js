@@ -1,5 +1,7 @@
 var configPage = require('./config-page');
 var servicelog = require('./servicelog');
+var changelogState = require('./settings/changelog-state');
+var CHANGELOG = require('./data/changelog');
 
 // Settings keys are migrated to the current schema version before anything
 // reads them (self-executes on require).
@@ -74,7 +76,8 @@ function applyFirstRunPreferences() {
 Pebble.addEventListener('ready', function () {
   console.log('eclipse-watch: PKJS ready, capabilities OK, starting first refresh');
   // Plugin sources: subscribe to whatever the user assigned and push values as they change.
-  pluginManager.init(function (bytes) { enqueueFlatDict({ PLUGIN_TEXTS: bytes }); });
+  pluginManager.init(function () { messageEncoder.sendFeatureFields(); }); // plugin texts reach the watch through the phone slot table
+  require('./plugins/phone-media').init(function () { messageEncoder.sendFeatureFields(); }); // phone battery, music position, calendar
   applyFirstRunPreferences();
   // Catch up on anything that came due while PKJS was not running (phone
   // off, watch on another app). Done first so the refresh below already
@@ -162,7 +165,10 @@ function buildCurrent() {
     lon: getSetting('CONFIG_LON', ''),
     locationName: getSetting('CONFIG_LOCATION_NAME', ''),
     owmKey: getSetting('CONFIG_OWM_KEY', ''),
-    updateMins: getSetting('CONFIG_UPDATE_MINS', '20'),
+    updateMins: getSetting('CONFIG_UPDATE_MINS', '60'),
+    locTriggerEnabled: getSetting('CONFIG_LOC_TRIGGER_ENABLED', 'true') !== 'false',
+    locTriggerKm: getSetting('CONFIG_LOC_TRIGGER_KM', '10'),
+    locCheckMins: getSetting('CONFIG_LOC_CHECK_MINS', '15'),
     clockFont: getSetting('CONFIG_CLOCK_FONT', '8'),
     // Settings-page-only remembered font choices. These are not sent to
     // the watch; they let the browser-side picker restore each font family
@@ -197,6 +203,8 @@ function buildCurrent() {
     // features to primitive sequences before sending; persisted so the checkbox survives reopening.
     bitmapCornerOverride: getSetting('CONFIG_BITMAP_CORNER_OVERRIDE', 'false') === 'true',
     drawFeaturesBeneathHands: getSetting('CONFIG_DRAW_FEATURES_BENEATH_HANDS', 'false') === 'true',
+    shakeHandsTranslucent: getSetting('CONFIG_SHAKE_HANDS_TRANSLUCENT', 'false') === 'true',
+    btLostVibe: getSetting('CONFIG_BT_LOST_VIBE', '0'),
     customHourStyle: getSetting('CONFIG_CUSTOM_HOUR_STYLE', '0'),
     customHourThickness: getSetting('CONFIG_CUSTOM_HOUR_THICKNESS', '3'),
     customHourInnerThickness: getSetting('CONFIG_CUSTOM_HOUR_INNER_THICKNESS', '3'),
@@ -259,6 +267,7 @@ function buildCurrent() {
     handSecHollowThickness: getSetting('CONFIG_HAND_SEC_HOLLOW_THICKNESS', '1'),
     centerCircleRadius: getSetting('CONFIG_CENTER_CIRCLE_RADIUS', '3'),
     centerCircleColor: getSetting('CONFIG_CENTER_CIRCLE_COLOR', '0'),
+    centerCircleOutline: getSetting('CONFIG_CENTER_CIRCLE_OUTLINE', 'off'),
     // Dual-context fields (see dualContextSetting()'s own comment):
     // exposes BOTH persisted halves, not just whichever one matches
     // the CURRENT layout -- config-page.js needs both up front so it
@@ -310,6 +319,7 @@ function buildCurrent() {
     showFlights: getSetting('CONFIG_SHOW_FLIGHTS', 'false') === 'true',
     flightsRangeKm: getSetting('CONFIG_FLIGHTS_RANGE_KM', '50'),
     showMajorStars: getSetting('CONFIG_SHOW_MAJOR_STARS', 'true') === 'true',
+    fisheyeSky: getSetting('CONFIG_FISHEYE_SKY', 'true') === 'true',
     auroraEnabled: getSetting('CONFIG_AURORA_ENABLED', 'false') === 'true',
     vibrateOnPhaseChange: getSetting('CONFIG_VIBRATE_ON_PHASE_CHANGE', 'false') === 'true',
     bgAnimMode: getSetting('CONFIG_BG_ANIM_MODE', '0'),
@@ -400,7 +410,12 @@ function buildCurrent() {
     pluginCatalogue: pluginManager.readCatalogue(),
     preferences: preferences.snapshot(),
     pluginSlots: pluginManager.getSlots(),
-    weatherSource: getSetting('CONFIG_WEATHER_SOURCE', 'plugin')
+    weatherSource: getSetting('CONFIG_WEATHER_SOURCE', 'plugin'),
+    platformName: require('./platform').name,
+    platformRound: require('./platform').round,
+    changelogSeen: changelogState.seenForPage(CHANGELOG[0].version, firstRun.pending()),
+    mediaStatus: require('./plugins/phone-media').status(),
+    permissionsDenied: require('./settings/permissions').get()
   };
 }
 
@@ -494,7 +509,10 @@ function applySettingsObject(settings) {
   }
 
   // A real save: from here on the person's settings win over first-start defaults.
+  if (settings.CONFIG_CHANGELOG_SEEN) changelogState.markSeen(String(settings.CONFIG_CHANGELOG_SEEN));
+
   firstRun.markDone();
+  var weatherSourceBefore = getSetting('CONFIG_WEATHER_SOURCE', 'plugin');
   var unitsBefore = unitSettingsSignature();
 
   setSetting('CONFIG_AUTO_LOC', settings.CONFIG_AUTO_LOC ? 'true' : 'false');
@@ -509,7 +527,10 @@ function applySettingsObject(settings) {
   // person edits lat/lon by hand until it's re-resolved.
   setSetting('CONFIG_LOCATION_NAME', settings.CONFIG_LOCATION_NAME || '');
   setSetting('CONFIG_OWM_KEY', settings.CONFIG_OWM_KEY || '');
-  setSetting('CONFIG_UPDATE_MINS', settings.CONFIG_UPDATE_MINS || '20');
+  setSetting('CONFIG_UPDATE_MINS', settings.CONFIG_UPDATE_MINS || '60');
+  setSetting('CONFIG_LOC_TRIGGER_ENABLED', settings.CONFIG_LOC_TRIGGER_ENABLED === false ? 'false' : 'true');
+  setSetting('CONFIG_LOC_TRIGGER_KM', settings.CONFIG_LOC_TRIGGER_KM || '10');
+  setSetting('CONFIG_LOC_CHECK_MINS', settings.CONFIG_LOC_CHECK_MINS || '15');
   setSetting('CONFIG_CLOCK_FONT', settings.CONFIG_CLOCK_FONT);
   // Browser-side-only font context memory. Do not add these to the
   // AppMessage schema: they are purely for restoring the settings-page
@@ -556,6 +577,8 @@ function applySettingsObject(settings) {
   setSetting('CONFIG_BITMAP_MARKER_TRANSPARENT', settings.CONFIG_BITMAP_MARKER_TRANSPARENT ? 'true' : 'false');
   setSetting('CONFIG_BITMAP_CORNER_OVERRIDE', settings.CONFIG_BITMAP_CORNER_OVERRIDE ? 'true' : 'false');
   setSetting('CONFIG_DRAW_FEATURES_BENEATH_HANDS', settings.CONFIG_DRAW_FEATURES_BENEATH_HANDS ? 'true' : 'false');
+  setSetting('CONFIG_SHAKE_HANDS_TRANSLUCENT', settings.CONFIG_SHAKE_HANDS_TRANSLUCENT ? 'true' : 'false');
+  setSetting('CONFIG_BT_LOST_VIBE', settings.CONFIG_BT_LOST_VIBE || '0');
   setSetting('CONFIG_CUSTOM_HOUR_STYLE', settings.CONFIG_CUSTOM_HOUR_STYLE || '0');
   setSetting('CONFIG_CUSTOM_HOUR_THICKNESS', settings.CONFIG_CUSTOM_HOUR_THICKNESS || '3');
   setSetting('CONFIG_CUSTOM_HOUR_INNER_THICKNESS', settings.CONFIG_CUSTOM_HOUR_INNER_THICKNESS || '3');
@@ -618,6 +641,7 @@ function applySettingsObject(settings) {
   setSetting('CONFIG_HAND_SEC_HOLLOW_THICKNESS', settings.CONFIG_HAND_SEC_HOLLOW_THICKNESS || '1');
   setSetting('CONFIG_CENTER_CIRCLE_RADIUS', settings.CONFIG_CENTER_CIRCLE_RADIUS || '3');
   setSetting('CONFIG_CENTER_CIRCLE_COLOR', settings.CONFIG_CENTER_CIRCLE_COLOR || '0');
+  setSetting('CONFIG_CENTER_CIRCLE_OUTLINE', settings.CONFIG_CENTER_CIRCLE_OUTLINE || 'off');
   // Dual-context fields -- see dualContextSetting()'s own comment.
   // config-page.js's save() now sends both halves explicitly (it has
   // to: only one of the two is ever live in the shared DOM element at
@@ -668,6 +692,7 @@ function applySettingsObject(settings) {
   setSetting('CONFIG_SHOW_FLIGHTS', settings.CONFIG_SHOW_FLIGHTS ? 'true' : 'false');
   setSetting('CONFIG_FLIGHTS_RANGE_KM', settings.CONFIG_FLIGHTS_RANGE_KM || '50');
   setSetting('CONFIG_SHOW_MAJOR_STARS', settings.CONFIG_SHOW_MAJOR_STARS === false ? 'false' : 'true');
+  setSetting('CONFIG_FISHEYE_SKY', settings.CONFIG_FISHEYE_SKY === false ? 'false' : 'true');
   setSetting('CONFIG_AURORA_ENABLED', settings.CONFIG_AURORA_ENABLED ? 'true' : 'false');
   setSetting('CONFIG_VIBRATE_ON_PHASE_CHANGE', settings.CONFIG_VIBRATE_ON_PHASE_CHANGE ? 'true' : 'false');
   setSetting('CONFIG_BG_ANIM_MODE', settings.CONFIG_BG_ANIM_MODE || '0');
@@ -765,7 +790,9 @@ function applySettingsObject(settings) {
   // save that just happened with stale settings a few seconds later.
   // That was a real bug: resendOnSkip used to be unconditional on
   // every skip, which is exactly what made it fire here too.
-  refreshAndSend(!!settings.CONFIG_FORCE_REFRESH, false);
+  // Changing the weather source must show its data now: force past the "fetched recently" shortcut.
+  var sourceChanged = getSetting('CONFIG_WEATHER_SOURCE', 'plugin') !== weatherSourceBefore;
+  refreshAndSend(!!settings.CONFIG_FORCE_REFRESH || sourceChanged, false);
 }
 
 // Bundled settings page (newer Pebble apps): serves the page and takes live changes.

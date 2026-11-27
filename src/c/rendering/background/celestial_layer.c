@@ -4,6 +4,8 @@
 #include "../../features/feature_render.h"
 #include <string.h>
 #include "../render_math.h"
+#include "./background_layer.h"
+#include "../../features/feature_layout.h"
 
 #define CELESTIAL_ARROW_W 6
 
@@ -26,6 +28,25 @@ int16_t celestial_alt_to_y(int16_t alt_decideg, int16_t scale_max_decideg, int16
   if (y < -60) y = -60;
   return (int16_t)y;
 }
+
+#ifdef PBL_ROUND
+GPoint celestial_place(const EclipseData *d, GRect bounds, int16_t x, int16_t y) {
+  (void)bounds;
+  if (!d->fisheye_sky) return GPoint(x, y);
+  // Work in screen coordinates: the digital top layout's sky canvas starts below its panel.
+  const int16_t half_w = PBL_DISPLAY_WIDTH / 2, half_h = PBL_DISPLAY_HEIGHT / 2;
+  const int16_t y_off = feature_layout_is_digital_top_layout(d->bottom_style) ? DIGITAL_PANEL_H : 0;
+  int32_t dx = x - half_w, dy = (int32_t)y + y_off - half_h;
+  int32_t u = (dx * 1000) / half_w, v = (dy * 1000) / half_h; // -1000..1000 across the screen
+  if (u > 1000) u = 1000; else if (u < -1000) u = -1000;
+  if (v > 1000) v = 1000; else if (v < -1000) v = -1000;
+  // x' = x * sqrt(1 - v^2/2), y' = y * sqrt(1 - u^2/2): the square's corners land on the circle.
+  // Scaled to 90% so a body at the very corner still sits fully inside the circle (radius 117 of 130).
+  int32_t fx = (render_math_isqrt32(1000000 - (v * v) / 2) * 9) / 10;
+  int32_t fy = (render_math_isqrt32(1000000 - (u * u) / 2) * 9) / 10;
+  return GPoint((int16_t)(half_w + (dx * fx) / 1000), (int16_t)(half_h + (dy * fy) / 1000 - y_off));
+}
+#endif
 
 // Linear azimuth-to-x mapping the star field and ISS already used --
 static int16_t celestial_az_decideg_to_x(uint16_t az_decideg, int16_t canvas_w) {
@@ -158,7 +179,7 @@ void celestial_layer_update(CelestialLayerState *state, GContext *ctx, GRect bou
     // sky_now (not now) matches alt above -- keeps X and Y sweeping
     // together during the startup "animate background" substitution.
     uint16_t sun_az = celestial_interp_sun_az_decideg(d, sky_now);
-    sun_center = GPoint(celestial_az_decideg_to_x(sun_az, bounds.size.w), sun_y);
+    sun_center = celestial_place(d, bounds, celestial_az_decideg_to_x(sun_az, bounds.size.w), sun_y);
   }
   if (sun_up && !skip_body_paint) {
     graphics_context_set_fill_color(ctx, sun_fill_color);
@@ -187,7 +208,7 @@ void celestial_layer_update(CelestialLayerState *state, GContext *ctx, GRect bou
                                  bounds.size.h - CELESTIAL_GROUND_H, moon_r, &moon_y);
     if (moon_up) {
       uint16_t moon_az = celestial_interp_moon_az_decideg(d, sky_now);
-      moon_center = GPoint(celestial_az_decideg_to_x(moon_az, bounds.size.w), moon_y);
+      moon_center = celestial_place(d, bounds, celestial_az_decideg_to_x(moon_az, bounds.size.w), moon_y);
       // Independently adjustable sun/moon size plus azimuth-to-x squashing
       // (celestial_az_decideg_to_x, a linear 360deg-to-canvas_w mapping) can
       // put two bodies with quite different real positions close together
@@ -216,7 +237,7 @@ void celestial_layer_update(CelestialLayerState *state, GContext *ctx, GRect bou
       if (!body_screen_y(p_alt_y, d->planet_rise[p], d->planet_set[p], now,
                          bounds.size.h - CELESTIAL_GROUND_H, CELESTIAL_PLANET_R, &p_y)) continue;
       uint16_t p_az = celestial_interp_planet_az_decideg(d, (PlanetId)p, sky_now);
-      GPoint c = GPoint(celestial_az_decideg_to_x(p_az, bounds.size.w), p_y);
+      GPoint c = celestial_place(d, bounds, celestial_az_decideg_to_x(p_az, bounds.size.w), p_y);
       planet_visible[p] = true; planet_center[p] = c;
       if (!skip_body_paint) {
         if (p == PLANET_SATURN) celestial_bodies_draw_saturn(ctx, c, d->saturn_ring_open_pct);
@@ -233,7 +254,7 @@ void celestial_layer_update(CelestialLayerState *state, GContext *ctx, GRect bou
       if (d->star_alt_decideg[s] <= 0) continue;
       int16_t y = celestial_alt_to_y(d->star_alt_decideg[s], d->sky_scale_max_alt_decideg, bounds.size.h, celestial_bodies_star_radius((uint8_t)s));
       int16_t x = celestial_az_decideg_to_x(d->star_az_decideg[s], bounds.size.w);
-      star_visible[s] = true; star_center[s] = GPoint(x, y);
+      star_visible[s] = true; star_center[s] = celestial_place(d, bounds, x, y);
       if (!skip_body_paint) {
         graphics_context_set_fill_color(ctx, GColorWhite);
         graphics_fill_circle(ctx, star_center[s], celestial_bodies_star_radius((uint8_t)s));
@@ -248,7 +269,7 @@ void celestial_layer_update(CelestialLayerState *state, GContext *ctx, GRect bou
     if (age >= 0 && age < 900) {
       int16_t y = celestial_alt_to_y(d->iss_alt_deg * 10, d->sky_scale_max_alt_decideg, bounds.size.h, CELESTIAL_ISS_R);
       int16_t x = celestial_az_decideg_to_x(d->iss_az_deg * 10, bounds.size.w);
-      iss_visible = true; iss_center = GPoint(x, y);
+      iss_visible = true; iss_center = celestial_place(d, bounds, x, y);
       if (!skip_body_paint) {
         graphics_context_set_fill_color(ctx, GColorWhite); graphics_fill_circle(ctx, iss_center, CELESTIAL_ISS_R);
         graphics_context_set_stroke_color(ctx, GColorBlack); graphics_context_set_stroke_width(ctx, 1); graphics_draw_circle(ctx, iss_center, CELESTIAL_ISS_R);

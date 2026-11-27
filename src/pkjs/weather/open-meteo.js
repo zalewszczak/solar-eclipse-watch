@@ -80,7 +80,7 @@ function getDailyCloudGrid(lat, lon, times, nowDate, cb) {
   var url = 'https://api.open-meteo.com/v1/forecast' +
             '?latitude=' + encodeURIComponent(lat) +
             '&longitude=' + encodeURIComponent(lon) +
-            '&hourly=cloudcover,weathercode,cloudcover_low,cloudcover_mid,cloudcover_high,relativehumidity_2m,dewpoint_2m,surface_pressure,temperature_2m,uv_index' +
+            '&hourly=cloudcover,weathercode,cloudcover_low,cloudcover_mid,cloudcover_high,precipitation_probability,relativehumidity_2m,dewpoint_2m,surface_pressure,temperature_2m,uv_index' +
             '&daily=sunrise,sunset,temperature_2m_max,temperature_2m_min,uv_index_max,precipitation_probability_max,weathercode' +
             '&current_weather=true' +
             '&timezone=auto' +
@@ -90,7 +90,10 @@ function getDailyCloudGrid(lat, lon, times, nowDate, cb) {
     cloudAltitudePct: 50, uvIndexMax: null, uvIndexCurrent: null, rainChancePct: null, humidityPct: null, windSpeedKmh: null,
     currentCloudPct: null, windDirDeg: null, dewPointC: null, pressureHpa: null, pressureTrend: 0,
     forecastTempC: [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null],
-    forecastCondition: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    forecastCondition: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    forecastCloud: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    forecastRainPct: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    rainHourly: null
   };
   xhrGetJSON(url, 8000, function (err, json) {
     if (err) return cb(err, null, emptyExtras);
@@ -185,6 +188,9 @@ function getDailyCloudGrid(lat, lon, times, nowDate, cb) {
       // original indices stable; FORECAST_SLOT_COUNT = 15).
       var forecastTempC = [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null];
       var forecastCondition = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+      var forecastCloud = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+      var forecastRainPct = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+      var hourlyRain = json.hourly.precipitation_probability;
       var hourlyTemps = json.hourly.temperature_2m;
       for (var fh = 0; fh < 12; fh++) {
         var fIdx = nowIdx + 1 + fh;
@@ -195,6 +201,16 @@ function getDailyCloudGrid(lat, lon, times, nowDate, cb) {
         if (hourlyCodes && hourlyCodes.length > fIdx) {
           forecastCondition[slot] = conditionFromWmoCode(hourlyCodes[fIdx]);
         }
+        if (typeof hourlyClouds[fIdx] === 'number') forecastCloud[slot] = Math.round(hourlyClouds[fIdx]);
+        if (hourlyRain && typeof hourlyRain[fIdx] === 'number') forecastRainPct[slot] = Math.max(0, Math.min(100, Math.round(hourlyRain[fIdx])));
+      }
+
+      // Hourly rain chance from the hour that contains "now" (up to 90 hours) for the "rain in N hours" complication.
+      // nowIdx is the NEAREST forecast hour (the next one after :30), so step back to the hour that really contains "now".
+      var rainFrom = (hourlyTimes[nowIdx] > nowDate.getTime() && nowIdx > 0) ? nowIdx - 1 : nowIdx;
+      var rainHourly = { start: hourlyTimes[rainFrom] || null, rain: [] };
+      for (var rh = rainFrom; rh < hourlyTimes.length && rainHourly.rain.length < 90; rh++) {
+        rainHourly.rain.push(hourlyRain && typeof hourlyRain[rh] === 'number' ? Math.max(0, Math.min(100, Math.round(hourlyRain[rh]))) : null);
       }
 
       var sunrise = null, sunset = null, tempHighC = null, tempLowC = null, uvIndexMax = null, rainChancePct = null;
@@ -228,6 +244,8 @@ function getDailyCloudGrid(lat, lon, times, nowDate, cb) {
           }
           if (json.daily.weathercode && typeof json.daily.weathercode[dIdx] === 'number') {
             forecastCondition[6 + fd] = conditionFromWmoCode(json.daily.weathercode[dIdx]);
+            var dCode = json.daily.weathercode[dIdx];
+            forecastCloud[6 + fd] = dCode === 0 ? 10 : dCode === 1 ? 30 : dCode === 2 ? 55 : 90; // daily data has no cloud cover
           }
         }
       }
@@ -239,7 +257,8 @@ function getDailyCloudGrid(lat, lon, times, nowDate, cb) {
         rainChancePct: rainChancePct, humidityPct: humidityPct, windSpeedKmh: windSpeedKmh,
         currentCloudPct: currentCloudPct, windDirDeg: windDirDeg, dewPointC: dewPointC,
         pressureHpa: pressureHpa, pressureTrend: pressureTrend,
-        forecastTempC: forecastTempC, forecastCondition: forecastCondition
+        forecastTempC: forecastTempC, forecastCondition: forecastCondition,
+        forecastCloud: forecastCloud, forecastRainPct: forecastRainPct, rainHourly: rainHourly
       });
     } catch (e) {
       cb(e, null, emptyExtras);

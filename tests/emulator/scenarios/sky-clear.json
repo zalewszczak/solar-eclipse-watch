@@ -1,0 +1,12 @@
+{
+  "name": "sky-clear",
+  "group": "sky",
+  "description": "Style 1 with the clear sky (no clouds drawn) at midday.",
+  "exampleStyle": 1,
+  "preset": {
+    "skyMode": "1"
+  },
+  "clock": {
+    "time": "12:30:00"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "name": "eclipse-partial-digital",
+  "group": "eclipse",
+  "description": "Style 4 (digital, sky behind the digits) at the same eclipse moment.",
+  "exampleStyle": 4,
+  "clock": {
+    "date": "2026-08-12",
+    "time": "19:50:00"
+  }
+}

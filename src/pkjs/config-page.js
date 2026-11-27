@@ -139,7 +139,7 @@ var PREVIEW_ICON_TOKENS = require('./config/preview-icons').PREVIEW_ICON_TOKENS;
 // re-running the generator script, and adding a "10" entry to
 // example-style-presets.js -- nothing else here needs to change.
 var EXAMPLE_STYLE_COUNT = 9;
-var EXAMPLE_STYLE_IMAGES = require('./data/generated/example-style-images');
+var EXAMPLE_STYLE_IMAGES = require('./platform').shapeImages(require('./data/generated/example-style-images'));
 var EXAMPLE_STYLE_PRESETS = require('./example-style-presets');
 
 // Sun..Sat, matching struct tm's own tm_wday (0=Sunday) so the watch
@@ -256,6 +256,10 @@ var schemeColorOptionsHtml = require('./config/config-colors').schemeColorOption
 // handEditorModalHtml all moved to config/config-hands.js
 // (configuration architecture extraction, JS8 fifth slice).
 var configPlugins = require('./config/config-plugins');
+var pluginSlotRemap = require('./settings/plugin-slot-remap');
+var configChangelog = require('./config/config-changelog');
+var configBattery = require('./config/config-battery');
+var CHANGELOG = require('./data/changelog');
 var configHands = require('./config/config-hands');
 var handHiddenInputsHtml = configHands.handHiddenInputsHtml;
 var HAND_COPY_SOURCE = configHands.HAND_COPY_SOURCE;
@@ -387,7 +391,7 @@ directWebfontStyle() +
 '  @media (prefers-color-scheme: dark) {' +
 '    :root { --page-bg: #1c1c1e; --card-bg: #2c2c2e; --text: #f2f2f2; --text-strong: #e5e5e5; --text-muted: #aaa; --text-faint: #999; --text-faint2: #bbb; --text-disabled: #777; --border: #48484a; --border-light: #3a3a3c; --border-lighter: #545456; --btn-bg: #3a3a3c; }' +
 '  }' +
-'  body { font-family: -apple-system, Helvetica, Arial, sans-serif; margin: 0; padding: 16px 20px 90px; background: var(--page-bg); color: var(--text); }' +
+'  body { font-family: -apple-system, Helvetica, Arial, sans-serif; margin: 0; padding: 16px 14px 90px; background: var(--page-bg); color: var(--text); }' +
 '  html, body { touch-action: manipulation; }' +
 '  /* Full-screen startup loader */' +
 '  #startupLoader { position: fixed; inset: 0; z-index: 99999; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: var(--page-bg); color: var(--text); opacity: 1; transition: opacity 360ms ease; }' +
@@ -447,6 +451,7 @@ directWebfontStyle() +
 '  input[type=checkbox][disabled] { background: var(--border-light); border-color: var(--border-lighter); }' +
 '  input[type=checkbox][disabled]:checked { background: #f0c785; border-color: #f0c785; }' +
 '  .help { color: var(--text-faint); font-size: 12px; margin-top: 4px; }' +
+'  .perm-warning { color:#b3261e; background:rgba(224,60,49,0.10); border:1px solid rgba(224,60,49,0.45); border-radius:8px; padding:8px 10px; margin:8px 0; font-size:12.5px; line-height:1.4; }' +
 // Label row + the small round "?" toggle button used throughout this
 // page: every toggle/checkbox/button-group's own longer explanation
 // (the .help div right after it) starts hidden, and this button is
@@ -494,12 +499,12 @@ directWebfontStyle() +
 '  .preset-name-input { flex: 1; box-sizing: border-box; }' +
 configPresetSchedule.css +
 '  .example-style-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }' +
-'  .example-style-btn { position: relative; aspect-ratio: 200 / 228; box-sizing: border-box; border-radius: 8px; border: 1px solid var(--border); background: var(--btn-bg); overflow: hidden; padding: 0; }' +
+'  .example-style-btn { position: relative; aspect-ratio: ' + (current.platformRound ? '1 / 1' : '200 / 228') + '; box-sizing: border-box; border-radius: ' + (current.platformRound ? '50%' : '8px') + '; border: 1px solid var(--border); background: var(--btn-bg); overflow: hidden; padding: 0; }' +
 '  .example-style-btn:disabled { opacity: 0.4; }' +
 '  .example-style-btn img { width: 100%; height: 100%; object-fit: contain; display: block; }' +
 '  .example-style-btn-empty { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; font-size: 13px; font-weight: 600; color: var(--text); }' +
 '  .style-picker-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }' +
-'  .style-picker-btn { position: relative; aspect-ratio: 200 / 228; box-sizing: border-box; border-radius: 8px; border: 1px solid var(--border); background: var(--btn-bg); overflow: hidden; padding: 0; }' +
+'  .style-picker-btn { position: relative; aspect-ratio: ' + (current.platformRound ? '1 / 1' : '200 / 228') + '; box-sizing: border-box; border-radius: ' + (current.platformRound ? '50%' : '8px') + '; border: 1px solid var(--border); background: var(--btn-bg); overflow: hidden; padding: 0; }' +
 '  .style-picker-btn img { width: 100%; height: 100%; object-fit: contain; display: block; }' +
 // The 5 bitmap marker style thumbnails (Modern/Shadow/Tally/Bell/Fancy)
 // are the SAME mask art the watch itself tints with the user's main
@@ -670,6 +675,8 @@ configPresetSchedule.css +
 '  .save-bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 20px calc(12px + env(safe-area-inset-bottom, 0px)); background: var(--page-bg); box-shadow: 0 -2px 6px rgba(0,0,0,0.1); }' +
 '  .save-bar button { width: 100%; padding: 14px; font-size: 16px; font-weight: 600; color: #fff; background: #ff9200; border: none; border-radius: 8px; }' +
 '  .save-bar button:active { background: #e08300; }' +
+configChangelog.css() +
+configBattery.css(!current.liveMode) +
 '  #topBar { position: fixed; top: 0; left: 0; right: 0; max-height: 25vh; overflow: hidden; background: var(--page-bg); box-shadow: 0 2px 6px rgba(0,0,0,0.12); display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; padding-top: calc(10px + env(safe-area-inset-top, 0px)); box-sizing: border-box; z-index: 50; }' +
 '  .top-bar-left { display: flex; flex-direction: column; justify-content: center; flex: 0 1 66%; min-width: 0; }' +
 '  .top-bar-actions { display: flex; gap: 6px; align-items: center; }' +
@@ -694,6 +701,7 @@ configPresetSchedule.css +
 '  .top-bar-title { font-size: 15px; font-weight: 700; margin-top: 6px; color: var(--text); white-space: nowrap; }' +
 '  .top-bar-desc { font-size: 7px; line-height: 1.3; color: var(--text-muted); margin-top: 3px; }' +
 '  .top-bar-preview { flex: 0 1 33%; display: flex; justify-content: center; align-items: center; min-width: 0; height: 100%; max-height: calc(25vh - 20px); padding: 1%; box-sizing: border-box; }' +
+(current.liveMode ? '  .top-bar-preview { display: none !important; } .top-bar-left { flex: 1 1 100%; }' : '') +
 '  #previewCanvas { height: 50%; max-height: 50%; width: auto; max-width: 98%; border-radius: 4px; }' +
 '  .subsection { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border-light); }' +
 // Flags whichever of the day/night color sets isn't the one actually
@@ -1236,6 +1244,23 @@ configPresetSchedule.css +
 '  #slotPickerDiagram.top-bar-mode .slot-digital-right2 { bottom: auto; top: 32px; }' +
 '  #slotPickerDiagram.top-bar-mode .slot-digital-right3 { bottom: auto; top: 4px; }' +
 '  #slotPickerDiagram.top-bar-mode .slot-digital-bottom { bottom: auto; top: 2px; }' +
+// Round: the diagram is a circle and the digital side columns become edge groups (see feature_layout.c): rows 1-2 are
+// the two-line left/right edges, row 3 is two lines on the screen edge opposite the clock, and the main complication
+// sits on the sky side of the clock (below it in Digital top, above it in Digital bar).
+'  #slotPickerDiagram.round-diagram { height: 240px; border-radius: 50%; }' +
+'  #slotPickerDiagram.round-diagram .slot-corner-tl, #slotPickerDiagram.round-diagram .slot-corner-tr, #slotPickerDiagram.round-diagram .slot-corner-bl, #slotPickerDiagram.round-diagram .slot-corner-br { display: none; }' +
+'  #slotPickerDiagram.round-diagram .slot-digital-left1 { left: 12px; right: auto; top: calc(50% - 15px); bottom: auto; transform: translateY(-50%); }' +
+'  #slotPickerDiagram.round-diagram .slot-digital-left2 { left: 12px; right: auto; top: calc(50% + 15px); bottom: auto; transform: translateY(-50%); }' +
+'  #slotPickerDiagram.round-diagram .slot-digital-right1 { right: 12px; left: auto; top: calc(50% - 15px); bottom: auto; transform: translateY(-50%); }' +
+'  #slotPickerDiagram.round-diagram .slot-digital-right2 { right: 12px; left: auto; top: calc(50% + 15px); bottom: auto; transform: translateY(-50%); }' +
+'  #slotPickerDiagram.round-diagram .slot-digital-left3 { left: 50%; right: auto; top: 34px; bottom: auto; transform: translateX(-50%); }' +
+'  #slotPickerDiagram.round-diagram .slot-digital-right3 { left: 50%; right: auto; top: 62px; bottom: auto; transform: translateX(-50%); }' +
+'  #slotPickerDiagram.round-diagram.top-bar-mode .slot-digital-left3 { top: auto; bottom: 62px; }' +
+'  #slotPickerDiagram.round-diagram.top-bar-mode .slot-digital-right3 { top: auto; bottom: 34px; }' +
+'  #slotPickerDiagram.round-diagram .slot-digital-bottom { top: calc(66.67% + 6px); bottom: auto; }' +
+'  #slotPickerDiagram.round-diagram.top-bar-mode .slot-digital-bottom { top: calc(33.33% - 32px); bottom: auto; }' +
+'  #slotPickerDiagram.round-diagram #slotDiagramClockText { top: auto; bottom: 10px; }' +
+'  #slotPickerDiagram.round-diagram #slotDiagramClockTextTop { bottom: auto; top: 10px; }' +
 '</style></head>' +
 '<body>' +
 
@@ -1252,15 +1277,19 @@ configPresetSchedule.css +
 (current.liveMode ? '' : '      <button type="button" class="back-btn" onclick="goBack()">&lsaquo; Back</button>') +
 '      <button type="button" class="donate-btn" onclick="openDonateModal()">&#9825; Donate</button>' +
 '      <button type="button" class="about-btn" id="aboutButton" onclick="openAboutModal(this)" aria-label="About Eclipz" title="About Eclipz">' + aboutLogoMarkup('about-btn-logo', ' aria-hidden="true" focusable="false"') + '</button>' +
+'      ' + configChangelog.buttonHtml(configChangelog.changelogNewCount(CHANGELOG, current.changelogSeen)) +
+'      ' + configBattery.buttonHtml(!!current.liveMode) +
 '    </div>' +
-'    <div class="top-bar-title">Eclipz Watchface Preview</div>' +
-'    <div class="top-bar-desc">Look, this preview—it’s very good, believe me, but it’s not 100% perfect yet. Nobody knows watch screens better than me, and right now, it’s not reflecting 1:1. We have a couple of tiny bugs, very small bugs, highly overrated bugs that are hard to fix, frankly. But I’m working on it hard, harder than anyone else, total dedication! Many people are saying it’s already the best preview they’ve ever seen. Thank you for your attention to this matter!</div>' +
+(current.liveMode ? '' : '    <div class="top-bar-title">Eclipz Watchface Preview</div>') +
+(current.liveMode ? '' : '    <div class="top-bar-desc">Look, this preview—it’s very good, believe me, but it’s not 100% perfect yet. Nobody knows watch screens better than me, and right now, it’s not reflecting 1:1. We have a couple of tiny bugs, very small bugs, highly overrated bugs that are hard to fix, frankly. But I’m working on it hard, harder than anyone else, total dedication! Many people are saying it’s already the best preview they’ve ever seen. Thank you for your attention to this matter!</div>') +
 '  </div>' +
 '  <div class="top-bar-preview">' +
-'    <canvas id="previewCanvas" width="176" height="201"></canvas>' +
+'    <canvas id="previewCanvas" width="176" height="' + (current.platformRound ? 176 : 201) + '"' + (current.platformRound ? ' style="border-radius:50%"' : '') + '></canvas>' +
 '  </div>' +
 '</div>' +
 
+configChangelog.modalHtml() +
+configBattery.modalHtml() +
 '<div class="modal-overlay" id="aboutModal" onclick="if (event.target === this) closeAboutModal();">' +
 '  <div class="modal-box about-modal-box">' +
 '    ' + aboutLogoMarkup('about-logo', ' id="aboutEasterEggLogo" role="img" aria-label="Eclipz logo" onclick="tapAboutLogo()" title="Eclipz"') +
@@ -1297,6 +1326,7 @@ configPresetSchedule.css +
 '    <label for="slotEditContent" style="margin-top:10px;">Content</label>' +
 '    <select id="slotEditContent" onchange="onSlotEditContentChange()">' + cornerContentOptionsHtml(0) + '</select>' +
 '    <div class="primitive-strip" id="slotEditPrimitives" style="display:none !important;"></div>' +
+'    <div class="perm-warning" id="slotEditPermWarn" style="display:none;"></div>' +
 '    <div class="help" id="slotEditCategoryHelp" style="display:none;">Shows the time-zone option used for the selected location. Daylight saving rules may vary by location.</div>' +
 '    </div>' +
 '    <div id="slotEditCustomPrimsSection" style="display:none;">' +
@@ -1403,6 +1433,10 @@ handEditorModalHtml('sec', 'Edit second hand') +
 '    <div class="help">Set the radius to 0 to hide the center circle.</div>' +
 '    <label for="centerCircleColor">Color</label>' +
 '    <select id="centerCircleColor">' + schemeColorOptionsHtml(current.centerCircleColor) + '</select>' +
+'    <label for="centerCircleOutline" style="margin-top:10px;">Outline</label>' +
+'    <select id="centerCircleOutline" onchange="updatePreview()"><option value="off"' + ((current.centerCircleOutline || 'off') === 'off' ? ' selected' : '') + '>No outline</option>' +
+       schemeColorOptionsHtml(current.centerCircleOutline).replace(/>(Main|Accent|Background) color</g, '>$1 color outline<') + '</select>' +
+'    <div class="help">An outline around the center circle, drawn the same way as hand outlines (thicker with the thick outline setting).</div>' +
 
 '    <button type="button" class="modal-cancel-btn" onclick="closeCenterCircleEditor()" style="margin-top:14px;">Close</button>' +
 '  </div>' +
@@ -1588,7 +1622,7 @@ configPresetSchedule.modalHtml +
     sectionLegendHtml('examples', 'Example styles') +
 '    <div class="section-body" id="section-examples" style="display:none;">' +
 '    <div class="subsection"></div>' +
-'    <div class="help section-intro" onclick="toggleSectionIntro(this)">Tap a design below to preview it -- each one sets every Style, Colors, and Features setting to match once you confirm, the same as pasting its JSON into "Style Presets" further down.</div>' +
+'    <div class="help section-intro" onclick="toggleSectionIntro(this)">Tap a design below to preview it -- each one sets every Style, Colors, and Complications setting to match once you confirm, the same as pasting its JSON into "Style Presets" further down.</div>' +
 '    <div class="example-style-grid">' + exampleStylesButtonsHtml + '</div>' +
 '    </div>' +
 '  </fieldset>' +
@@ -1710,10 +1744,10 @@ configPresetSchedule.modalHtml +
 '  </fieldset>' +
 
 '  <fieldset id="cornersFieldset">' +
-    sectionLegendHtml('corners', 'Features') +
+    sectionLegendHtml('corners', 'Complications') +
 '    <div class="section-body" id="section-corners" style="display:none;">' +
 '    <div class="subsection"></div>' +
-'    <div class="help section-intro" onclick="toggleSectionIntro(this)">Features are small info readouts (weather, health, date/time, and more) placed around your watch face. Tap a slot on the diagram below to pick what it shows and how it\'s colored -- grayed-out slots aren\'t available for your current style.</div>' +
+'    <div class="help section-intro" onclick="toggleSectionIntro(this)">Complications are small info readouts (weather, health, date/time, and more) placed around your watch face. Tap a slot on the diagram below to pick what it shows and how it\'s colored -- grayed-out slots aren\'t available for your current style.</div>' +
 
 '    <div id="slotPickerDiagram">' +
 '      <div id="slotDiagramClockBar"><span id="slotDiagramClockText">12:34</span></div>' +
@@ -1748,13 +1782,13 @@ configPresetSchedule.modalHtml +
 
 '    <div class="checkbox-row" id="bitmapCornerOverrideRow" style="margin-top:12px;' + ((isBitmapMarkerStyle && markerStyleNum !== 5) ? '' : ' display:none;') + '">' +
 '      <input type="checkbox" id="bitmapCornerOverride" ' + (current.bitmapCornerOverride ? 'checked' : '') + ' onchange="onBitmapCornerOverrideChange()">' +
-'      <label for="bitmapCornerOverride" style="margin:0;">Incompatible features (may overlap the design)</label>' +
+'      <label for="bitmapCornerOverride" style="margin:0;">Incompatible complications (may overlap the design)</label>' +
 '      <button type="button" class="help-btn" onclick="toggleHelp(\'help-bitmapCornerOverride\')">?</button>' +
 '    </div>' +
-'    <div class="help" id="help-bitmapCornerOverride" style="display:none;">Allows features to use areas that may overlap some bitmap marker designs.</div>' +
+'    <div class="help" id="help-bitmapCornerOverride" style="display:none;">Allows complications to use areas that may overlap some bitmap marker designs.</div>' +
 
 '    <div class="subsection" id="digitalSidesSection" style="' + ((isDigital && !clockFontIsWide) ? '' : 'display:none;') + '">' +
-'      <div class="field-label-row"><label>Side features</label><button type="button" class="help-btn" onclick="toggleHelp(\'help-digitalSides\')">?</button></div>' +
+'      <div class="field-label-row"><label>Side complications</label><button type="button" class="help-btn" onclick="toggleHelp(\'help-digitalSides\')">?</button></div>' +
 '      <div class="mode-btn-group" id="digitalSidesGroup">' +
 '        <button type="button" class="mode-btn' + (digitalLeftOn ? ' active' : '') + '" data-side="left" onclick="toggleDigitalSide(\'left\')">LEFT SIDE</button>' +
 '        <button type="button" class="mode-btn' + (digitalRightOn ? ' active' : '') + '" data-side="right" onclick="toggleDigitalSide(\'right\')">RIGHT SIDE</button>' +
@@ -1764,7 +1798,7 @@ configPresetSchedule.modalHtml +
 '      <div class="help tooltip-warning" id="digitalSidesExclusiveTip" style="display:none;">This font only fits one side at a time -- picking a side turns the other off.</div>' +
 '      <div class="help" id="help-digitalSides" style="display:none;">Choose whether information appears on the left, right, or both sides when supported by the selected font.</div>' +
 '    </div>' +
-'    <div class="help" id="digitalSidesWideHelp" style="' + ((isDigital && clockFontIsWide) ? '' : 'display:none;') + '">This font runs too wide for side features -- pick a narrower one in the Style section to use them.</div>' +
+'    <div class="help" id="digitalSidesWideHelp" style="' + ((isDigital && clockFontIsWide) ? '' : 'display:none;') + '">This font runs too wide for side complications -- pick a narrower one in the Style section to use them.</div>' +
 
 '    <div class="field-label-row"><label for="cornerFont">Font</label><button type="button" class="help-btn" onclick="toggleHelp(\'help-cornerFont\')">?</button></div>' +
 
@@ -1774,7 +1808,7 @@ configPresetSchedule.modalHtml +
 '      <span class="font-picker-preview" id="cornerFontTriggerPreview"></span>' +
 '      <span class="font-picker-name" id="cornerFontTriggerName"></span>' +
 '    </button>' +
-'    <div class="help" id="help-cornerFont" style="display:none;">Sets the font used for feature text and the analog date.</div>' +
+'    <div class="help" id="help-cornerFont" style="display:none;">Sets the font used for complication text and the analog date.</div>' +
 
 '    <div id="weatherIconStyleRow">' +
 '      <div class="field-label-row"><label>Icons style</label><button type="button" class="help-btn" onclick="toggleHelp(\'help-weatherIconStyle\')">?</button></div>' +
@@ -1787,7 +1821,7 @@ configPresetSchedule.modalHtml +
 '        <span class="font-picker-preview weather-icon-style-preview"></span>' +
 '        <span class="font-picker-name"></span>' +
 '      </button>' +
-'      <div class="help" id="help-weatherIconStyle" style="display:none;">Choose how weather and feature icons are drawn in feature slots.</div>' +
+'      <div class="help" id="help-weatherIconStyle" style="display:none;">Choose how weather and complication icons are drawn in complication slots.</div>' +
 '    </div>' +
 
 '    <div style="display:none;" id="slotDataStore">' +
@@ -1832,7 +1866,7 @@ configPresetSchedule.modalHtml +
 '    <div class="subsection">' +
 '      <div class="field-label-row"><label for="stepGoal">Daily step goal (used by "Step goal %")</label><button type="button" class="help-btn" onclick="toggleHelp(\'help-stepGoal\')">?</button></div>' +
 '      <input type="number" id="stepGoal" min="1000" max="60000" step="500" value="' + esc(current.stepGoal || '10000') + '">' +
-'      <div class="help" id="help-stepGoal" style="display:none;">Sets the step target used by the Steps feature.</div>' +
+'      <div class="help" id="help-stepGoal" style="display:none;">Sets the step target used by the Steps complication.</div>' +
 '    </div>' +
 
 '    <div class="checkbox-row subsection" id="drawFeaturesBeneathHandsRow">' +
@@ -1940,7 +1974,7 @@ configPresetSchedule.modalHtml +
 '      <input type="hidden" id="nightCustomTextValue" value="' + esc(current.nightCustomText || '255') + '">' +
 '      <input type="hidden" id="nightCustomAccentValue" value="' + esc(current.nightCustomAccent || '255') + '">' +
 '    </div>' +
-'    <div class="help section-intro" onclick="toggleSectionIntro(this)">Battery and Moon phase are now pickable as Features content below, with their own color style.</div>' +
+'    <div class="help section-intro" onclick="toggleSectionIntro(this)">Battery and Moon phase are now pickable as Complications content below, with their own color style.</div>' +
 '    </div>' +
 '  </fieldset>' +
 
@@ -1966,6 +2000,12 @@ configPresetSchedule.modalHtml +
       ], current.shakeAnimMode || '0') +
 '    </div>' +
 '    <div class="help" id="help-shakeAnimMode" style="display:none;">Choose what happens when you shake the watch.</div>' +
+'    <div class="checkbox-row subsection">' +
+'      <input type="checkbox" id="shakeHandsTranslucent" ' + (current.shakeHandsTranslucent ? 'checked' : '') + ' onchange="updatePreview(); try { refreshAllSectionSubheaders(); } catch (e) {}">' +
+'      <label for="shakeHandsTranslucent" style="margin:0;">Semi-transparent hands on shake</label>' +
+'      <button type="button" class="help-btn" onclick="toggleHelp(\'help-shakeHandsTranslucent\')">?</button>' +
+'    </div>' +
+'    <div class="help" id="help-shakeHandsTranslucent" style="display:none;">The hands turn semi-transparent for the duration of the shake animation (see the duration slider below), so you can see what is underneath them.</div>' +
 
 '    <div class="subsection">' +
 '      <div class="slider-row">' +
@@ -1977,7 +2017,7 @@ configPresetSchedule.modalHtml +
 '        </div>' +
 '      </div>' +
 '    </div>' +
-'    <div class="help" id="help-shakeLabelSeconds" style="display:none;">Sets how long shake-triggered animations (smooth second hand, semi-transparent hands), temporary labels and shake-only features stay active.</div>' +
+'    <div class="help" id="help-shakeLabelSeconds" style="display:none;">Sets how long shake-triggered animations (smooth second hand, semi-transparent hands), temporary labels and shake-only complications stay active.</div>' +
 '    </div>' +
 
 '    </div>' +
@@ -1987,7 +2027,7 @@ configPresetSchedule.modalHtml +
     sectionLegendHtml('presets', 'My Style Presets') +
 '    <div class="section-body" id="section-presets" style="display:none;">' +
 '    <div class="subsection"></div>' +
-'    <div class="help section-intro" onclick="toggleSectionIntro(this)">Save up to 6 quick-recall snapshots of your whole Style + Colors + Features design below, or export/import it as JSON to back it up or share it.</div>' +
+'    <div class="help section-intro" onclick="toggleSectionIntro(this)">Save up to 6 quick-recall snapshots of your whole Style + Colors + Complications design below, or export/import it as JSON to back it up or share it.</div>' +
 
 '    ' + [1, 2, 3, 4, 5, 6].map(function (n) { return presetSlotHtml(current, n); }).join('') +
 
@@ -1995,7 +2035,7 @@ configPresetSchedule.modalHtml +
 '    <button type="button" class="secondary-btn" onclick="exportDesignJson()">Generate JSON</button>' +
 '    <button type="button" class="secondary-btn" onclick="copyExportBoxToClipboard()">Copy to clipboard</button>' +
 '    <textarea id="presetExportBox" readonly rows="6" style="margin-top:8px; font-family:monospace; font-size:11px;" onclick="this.select();"></textarea>' +
-'    <div class="help" id="presetExportStatus">Tap the box above then copy the text -- covers everything in the Style, Colors, and Features sections.</div>' +
+'    <div class="help" id="presetExportStatus">Tap the box above then copy the text -- covers everything in the Style, Colors, and Complications sections.</div>' +
 
 '    <label for="presetImportBox" style="margin-top:12px;">Import a design</label>' +
 '    <button type="button" class="secondary-btn" onclick="pasteImportBoxFromClipboard()">Paste from clipboard</button>' +
@@ -2029,21 +2069,21 @@ configPresetSchedule.modalHtml +
         { value: 'ms', label: 'M/S' },
         { value: 'kn', label: 'KNOTS' }
       ], current.windSpeedUnit || 'kmh') +
-'    <div class="help" id="help-windSpeedUnit" style="display:none;">Sets the unit used by the Wind feature.</div>' +
+'    <div class="help" id="help-windSpeedUnit" style="display:none;">Sets the unit used by the Wind complication.</div>' +
 
 '    <div class="field-label-row"><label style="margin-top:10px;">Air quality index scale</label><button type="button" class="help-btn" onclick="toggleHelp(\'help-aqiUnit\')">?</button></div>' +
       modeButtonGroupHtml('aqiUnitGroup', 'aqiUnit', [
         { value: '0', label: 'US AQI' },
         { value: '1', label: 'EUROPEAN' }
       ], current.aqiUnit || '0') +
-'    <div class="help" id="help-aqiUnit" style="display:none;">Sets the scale used by the Air Quality feature.</div>' +
+'    <div class="help" id="help-aqiUnit" style="display:none;">Sets the scale used by the Air Quality complication.</div>' +
 
 '    <div class="field-label-row"><label style="margin-top:10px;">Altitude unit</label><button type="button" class="help-btn" onclick="toggleHelp(\'help-altitudeUnit\')">?</button></div>' +
       modeButtonGroupHtml('altitudeUnitGroup', 'altitudeUnit', [
         { value: '0', label: 'METERS' },
         { value: '1', label: 'FEET' }
       ], current.altitudeUnit || '0') +
-'    <div class="help" id="help-altitudeUnit" style="display:none;">Sets the unit used by the Altitude feature.</div>' +
+'    <div class="help" id="help-altitudeUnit" style="display:none;">Sets the unit used by the Altitude complication.</div>' +
 
 '    <div class="field-label-row" style="margin-top:12px;"><button type="button" class="secondary-btn" id="loadPrefUnitsBtn" onclick="loadPreferredUnits()">Load units from Pebble app</button><button type="button" class="help-btn" onclick="toggleHelp(\'help-loadPrefUnits\')">?</button></div>' +
 '    <div class="help" id="help-loadPrefUnits" style="display:none;">Sets the temperature, wind speed and altitude units to the ones chosen in the Pebble app (altitude follows its distance unit: km = meters, mi = feet). The air quality scale has no Pebble app equivalent and is left alone. The change is only kept when you save.</div>' +
@@ -2071,6 +2111,13 @@ configPresetSchedule.modalHtml +
 '      <button type="button" class="help-btn" onclick="toggleHelp(\'help-showMajorStars\')">?</button>' +
 '    </div>' +
 '    <div class="help" id="help-showMajorStars" style="display:none;">Shows a field of major stars in Space mode.</div>' +
+// Round watches only (the row is hidden elsewhere, the checkbox stays so the value is always saved).
+'    <div class="checkbox-row subsection" id="fisheyeSkyRow" style="' + (current.platformRound ? '' : 'display:none;') + '">' +
+'      <input type="checkbox" id="fisheyeSky" ' + (current.fisheyeSky === false ? '' : 'checked') + ' onchange="updatePreview()">' +
+'      <label for="fisheyeSky" style="margin:0;">Fisheye sky</label>' +
+'      <button type="button" class="help-btn" onclick="toggleHelp(\'help-fisheyeSky\')">?</button>' +
+'    </div>' +
+'    <div class="help" id="help-fisheyeSky" style="display:none;">Bends the sky so the Sun, Moon, planets, stars and the ISS are drawn inside the round screen. Without it they can sit in the corners of the sky area that the circular screen cuts off.</div>' +
 
 '    <div class="checkbox-row subsection">' +
 '      <input type="checkbox" id="showIss" ' + (current.showIss ? 'checked' : '') + '>' +
@@ -2132,16 +2179,42 @@ configPresetSchedule.modalHtml +
 '      <label for="batterySaverEnabled" style="margin:0;">Preserve battery when watch is not in use</label>' +
 '      <button type="button" class="help-btn" onclick="toggleHelp(\'help-batterySaverEnabled\')">?</button>' +
 '    </div>' +
-'    <div class="help" id="help-batterySaverEnabled" style="display:none;">Reduces updates after long periods without interaction to save battery.</div>' +
+'    <div class="help" id="help-batterySaverEnabled" style="display:none;">After 2 hours without interaction the watch shows "Zzz" and cuts down its updates (the second hand is not drawn); after 4 hours it updates even less. Shake the watch to leave battery saver, it wakes up immediately.</div>' +
 '    <div class="slider-row">' +
 '      <div class="field-label-row"><label for="updateMins">Refresh interval <span class="val" id="updateMinsVal">' + esc(current.updateMins) + ' min</span></label><button type="button" class="help-btn" onclick="toggleHelp(\'help-updateMins\')">?</button></div>' +
 '      <div class="slider-with-buttons">' +
 '      <button type="button" class="slider-step-btn" onclick="stepSlider(\'updateMins\', -5)">&minus;</button>' +
-'        <input type="range" id="updateMins" min="5" max="60" step="5" value="' + esc(current.updateMins) + '" oninput="document.getElementById(\'updateMinsVal\').textContent = this.value + \' min\';">' +
+'        <input type="range" id="updateMins" min="5" max="180" step="5" value="' + esc(current.updateMins) + '" oninput="document.getElementById(\'updateMinsVal\').textContent = formatMinutes(this.value);">' +
 '      <button type="button" class="slider-step-btn" onclick="stepSlider(\'updateMins\', 5)">+</button>' +
 '      </div>' +
 '    </div>' +
-'    <div class="help" id="help-updateMins" style="display:none;">Sets the minimum time between automatic data refreshes. A significant location change can trigger an earlier refresh.</div>' +
+'    <div class="help" id="help-updateMins" style="display:none;">Sets the time between automatic data refreshes (5 minutes to 3 hours). A significant location change can trigger an earlier refresh, see below.</div>' +
+'    <div class="checkbox-row" style="margin-top:12px;">' +
+'      <input type="checkbox" id="locTriggerEnabled" ' + (current.locTriggerEnabled ? 'checked' : '') + ' onchange="onLocTriggerChange()">' +
+'      <label for="locTriggerEnabled" style="margin:0;">Refresh early when my location changes</label>' +
+'      <button type="button" class="help-btn" onclick="toggleHelp(\'help-locTrigger\')">?</button>' +
+'    </div>' +
+'    <div class="help" id="help-locTrigger" style="display:none;">When on, the phone looks at your position regularly (see "Check location every") and refreshes right away once you are further from the last refresh point than the distance below. When off, only the refresh interval decides. This applies to automatic location only.</div>' +
+'    <div id="locTriggerOptions" style="' + (current.locTriggerEnabled ? '' : 'display:none;') + '">' +
+'    <div class="slider-row">' +
+'      <div class="field-label-row"><label for="locTriggerKm">Significant location change <span class="val" id="locTriggerKmVal">' + esc(current.locTriggerKm) + ' km</span></label><button type="button" class="help-btn" onclick="toggleHelp(\'help-locTriggerKm\')">?</button></div>' +
+'      <div class="slider-with-buttons">' +
+'      <button type="button" class="slider-step-btn" onclick="stepSlider(\'locTriggerKm\', -10)">&minus;</button>' +
+'        <input type="range" id="locTriggerKm" min="10" max="200" step="10" value="' + esc(current.locTriggerKm) + '" oninput="document.getElementById(\'locTriggerKmVal\').textContent = this.value + \' km\';">' +
+'      <button type="button" class="slider-step-btn" onclick="stepSlider(\'locTriggerKm\', 10)">+</button>' +
+'      </div>' +
+'    </div>' +
+'    <div class="help" id="help-locTriggerKm" style="display:none;">How far you must move from the place of the last refresh (10 to 200 km) to trigger a new refresh before the interval is up.</div>' +
+'    <div class="slider-row">' +
+'      <div class="field-label-row"><label for="locCheckMins">Check location every <span class="val" id="locCheckMinsVal">' + esc(current.locCheckMins) + ' min</span></label><button type="button" class="help-btn" onclick="toggleHelp(\'help-locCheckMins\')">?</button></div>' +
+'      <div class="slider-with-buttons">' +
+'      <button type="button" class="slider-step-btn" onclick="stepSlider(\'locCheckMins\', -5)">&minus;</button>' +
+'        <input type="range" id="locCheckMins" min="5" max="120" step="5" value="' + esc(current.locCheckMins) + '" oninput="document.getElementById(\'locCheckMinsVal\').textContent = formatMinutes(this.value);">' +
+'      <button type="button" class="slider-step-btn" onclick="stepSlider(\'locCheckMins\', 5)">+</button>' +
+'      </div>' +
+'    </div>' +
+'    <div class="help" id="help-locCheckMins" style="display:none;">How often the phone looks at your position to see whether you moved far enough. Shorter checks notice a trip sooner but use more phone battery. The checks pause while the watch is in battery saver.</div>' +
+'    </div>' +
 '    <div class="field-label-row">' +
 '      <button type="button" class="secondary-btn" onclick="save(true)">Force refresh now</button>' +
 '      <button type="button" class="help-btn" onclick="toggleHelp(\'help-forceRefresh\')">?</button>' +
@@ -2160,7 +2233,7 @@ configPresetSchedule.modalHtml +
 '    <div class="section-body" id="section-other" style="display:none;">' +
 '    <div class="subsection"></div>' +
 
-'    <label>Hourly vibrations</label>' +
+'    <label>Hourly indications</label>' +
       verticalButtonGroupHtml('hourlyVibeModeGroup', 'hourlyVibeMode', [
         { value: '0', label: 'Off' },
         { value: '1', label: 'On full hours' },
@@ -2207,8 +2280,17 @@ configPresetSchedule.modalHtml +
 '      <label for="hourlyVibeOverrideQuiet" style="margin:0;">Override quiet time</label>' +
 '      <button type="button" class="help-btn" onclick="toggleHelp(\'help-hourlyVibeOverrideQuiet\')">?</button>' +
 '    </div>' +
-'    <div class="help" id="help-hourlyVibeOverrideQuiet" style="display:none;">When enabled, hourly vibrations continue during Quiet Time.</div>'
+'    <div class="help" id="help-hourlyVibeOverrideQuiet" style="display:none;">When enabled, hourly indications continue during Quiet Time.</div>'
     ) : '') +
+
+'    <div class="field-label-row"><label style="margin-top:16px;">Vibrate when Bluetooth connection is lost</label><button type="button" class="help-btn" onclick="toggleHelp(\'help-btLostVibe\')">?</button></div>' +
+      verticalButtonGroupHtml('btLostVibeGroup', 'btLostVibe', [
+        { value: '0', label: 'Off' },
+        { value: '1', label: 'Short' },
+        { value: '2', label: 'Double' },
+        { value: '3', label: 'Long' }
+      ], current.btLostVibe || '0') +
+'    <div class="help" id="help-btLostVibe" style="display:none;">Vibrates once when the watch loses its connection to the phone. Nothing happens when the connection comes back.</div>' +
 
 '    <div class="checkbox-row" style="margin-top:14px;">' +
 '      <input type="checkbox" id="showFlights" ' + (current.showFlights ? 'checked' : '') + ' onchange="toggleFlightsOptions()">' +
@@ -2645,7 +2727,8 @@ fontManagerSource +
 'function secondsAvailableForDigital(fontId, digitalSidesVal) {' +
 '  var tier = sidesWithSecondsTier(fontLookupEntry(fontId));' +
 '  if (tier === -1) return false;' +
-'  if (tier === 2) return true;' +
+'  if (tier === 2 || IS_ROUND) return true;' + // round: the side groups are on the screen edges, not beside the clock
+
 '  if (tier === 1) return !digitalSidesVal || digitalSidesVal !== "both";' +
 '  return !digitalSidesVal || digitalSidesVal === "none";' +
 '}' +
@@ -2654,8 +2737,8 @@ fontManagerSource +
 'function secondsUnavailableReason(fontId) {' +
 '  var tier = sidesWithSecondsTier(fontLookupEntry(fontId));' +
 '  if (tier === -1) return "This font doesn\'t support showing seconds at all.";' +
-'  if (tier === 1) return "This font requires 1 or fewer side features enabled to show seconds.";' +
-'  return "This font requires no side features enabled to show seconds.";' +
+'  if (tier === 1) return "This font requires 1 or fewer side complications enabled to show seconds.";' +
+'  return "This font requires no side complications enabled to show seconds.";' +
 '}' +
 // Client-side twin of digitalSidesHelpText() in config-fonts.js --
 // see its own comment there for what each branch means.
@@ -2663,8 +2746,8 @@ fontManagerSource +
 '  var base = (sidesAllowedVal === 1) ?' +
 '    "This font only has room for one side column at a time -- pick left OR right, not both." :' +
 '    "Adds up to 3 short info lines down each side of the digital clock, on the clock\'s own panel -- pick their content on the diagram above. Only offered for narrower clock fonts (this one qualifies); picking both sides assumes the font is already narrow enough to share the panel with them without shrinking the clock any further.";' +
-'  if (secondsTier === 0) return base + " Turning on a side feature will also turn off Show seconds for this font.";' +
-'  if (secondsTier === 1) return base + " Turning on both side features at once will also turn off Show seconds for this font -- one side keeps it available.";' +
+'  if (secondsTier === 0) return base + " Turning on a side complication will also turn off Show seconds for this font.";' +
+'  if (secondsTier === 1) return base + " Turning on both side complications at once will also turn off Show seconds for this font -- one side keeps it available.";' +
 '  return base;' +
 '}' +
       (function () {
@@ -3145,7 +3228,7 @@ require('./config/config-preview') +
 '  var opt = fontSel.options[fontSel.selectedIndex];' +
 '  var raw = opt.getAttribute("data-sides-allowed");' +
 '  var val = parseInt(raw, 10);' +
-'  return isNaN(val) ? 2 : val;' +
+'  return (IS_ROUND || isNaN(val)) ? 2 : val;' +
 '}' +
 // Now takes an explicit message so it can explain EITHER of two
 // different limits with the same one tooltip element: the sidesAllowed
@@ -3291,7 +3374,10 @@ require('./config/config-preview') +
 'var PRIMITIVE_PREVIEW_TEXT = ' + JSON.stringify(primitivePreviewText) + ';' +
 'var PRIM_SPACE_ID = ' + primitiveIds.PRIM_SPACE + ';' +
 'var PRIM_PLUGIN_TEXT_ID = ' + primitiveIds.PRIM_PLUGIN_TEXT + ';' +
-configPlugins.pluginScript(current) +
+'\n' + configChangelog.script(CHANGELOG, current.changelogSeen, current.liveMode) + '\n' +
+'\n' + configBattery.script(require('./platform'), primitiveTransportSequences) + '\n' +
+pluginSlotRemap.remapPresetPluginSlots.toString().replace(/<\//g, '<\\/') + ';' +
+configPlugins.pluginScript(current, require('./platform').suffix) +
 'var COMPOSER_MAX = 10;' + // must match PRIMITIVE_FEATURE_MAX (primitives/primitive_storage.h)
 '\n' + composerClientSource + '\n' +
 // Phase 10: PRIMITIVE_DECOMPOSITIONS now has a precomputed entry for every
@@ -3396,7 +3482,7 @@ configPlugins.pluginScript(current) +
 '  digitalRight1: { contentId: "middleRightLine1Content", colorId: "middleRightLine1Color", btnId: "slotBtn-digitalRight1", label: "Right side, row 1 (top)", contexts: ["digital"], avail: function (a) { return a.digitalRight; } },' +
 '  digitalRight2: { contentId: "middleRightLine2Content", colorId: "middleRightLine2Color", btnId: "slotBtn-digitalRight2", label: "Right side, row 2", contexts: ["digital"], avail: function (a) { return a.digitalRight; } },' +
 '  digitalRight3: { contentId: "upperMiddleLine2Content", colorId: "upperMiddleLine2Color", btnId: "slotBtn-digitalRight3", label: "Right side, row 3 (bottom)", contexts: ["digital"], avail: function (a) { return a.digitalBottomRow; } },' +
-'  digitalBottom: { contentId: "bottomMiddleLine1Content", colorId: "bottomMiddleLine1Color", btnId: "slotBtn-digitalBottom", label: "Bottom feature", contexts: ["digital"], avail: function () { return true; } }' +
+'  digitalBottom: { contentId: "bottomMiddleLine1Content", colorId: "bottomMiddleLine1Color", btnId: "slotBtn-digitalBottom", label: "Bottom complication", contexts: ["digital"], avail: function () { return true; } }' +
 '};' +
 // Every slot (including the digital-layout ones, which share the analog edge slots' underlying
 // inputs -- see above) keeps its custom sequence in "<contentId minus Content>CustomPrims".
@@ -3444,7 +3530,7 @@ configPlugins.pluginScript(current) +
 // because their center layouts are handled separately below.
 '    digitalBottomRow: !isAnalog && !isTopCenterOnly };' +
 '  if (isAnalog) {' +
-'    if (markerStyle < 3 || markerStyle > 7) {' +
+'    if (IS_ROUND || markerStyle < 3 || markerStyle > 7) {' +
 '      avail.upper = avail.bottom = avail.left = avail.right = true;' +
 '    } else if (markerStyle === 3 || markerStyle === 4 || markerStyle === 6) {' +
 '      avail.upper = avail.bottom = true; avail.left = avail.right = override; avail.cornersGrayed = !override;' +
@@ -3461,6 +3547,7 @@ configPlugins.pluginScript(current) +
 // picker buttons are shown as unavailable there.
 '    avail.upper = avail.bottom = !isGrid;' +
 '  }' +
+'  if (IS_ROUND) avail.cornersGrayed = true;' + // a round screen has no corners
 '  return avail;' +
 '}' +
 // Updates each slot button\'s label (its example preview value, "OFF",
@@ -3493,6 +3580,7 @@ configPlugins.pluginScript(current) +
 '  document.getElementById("slotDiagramBigDigital").style.display = isBigDigitalMode ? "flex" : "none";' +
 '  document.getElementById("slotDiagramGrid").style.display = isGridMode ? "grid" : "none";' +
 '  document.getElementById("slotPickerDiagram").classList.toggle("top-bar-mode", isDigitalTopMode);' +
+'  document.getElementById("slotPickerDiagram").classList.toggle("round-diagram", IS_ROUND);' +
 '  document.getElementById("slotPickerDiagram").classList.toggle("center-mode", isCenterMode);' +
 '  document.getElementById("slotPickerDiagram").classList.toggle("big-digital-mode", isBigDigitalMode);' +
 '  for (var key in SLOT_DEFS) {' +
@@ -3570,6 +3658,7 @@ configPlugins.pluginScript(current) +
 '  pluginResolveContentSelect(document.getElementById("slotEditContent"));' +
 '  var contentVal = document.getElementById("slotEditContent").value;' +
 '  setSlotEditorColorGroupVisibility(contentVal);' +
+'  permissionWarningUpdate();' +
 '  renderSlotEditPrimitiveStrip(contentVal);' +
 '  renderSlotEditPreview();' +
 '}' +
@@ -3612,11 +3701,19 @@ configPlugins.pluginScript(current) +
 // content/color -- nothing is written back to the real elements until
 // saveSlotEditor() runs, so closing without saving (Cancel, or a tap
 // outside the box) leaves the slot exactly as it was.
+// Round digital layouts re-use the side-column slots as edge groups, so their names change (feature_layout.c).
+'function slotLabel(slotKey, def) {' +
+'  if (!IS_ROUND || def.contexts.indexOf("digital") === -1) return def.label;' +
+'  var outer = document.getElementById("bottomStyleValue").value === "digitalTop" ? "Bottom" : "Top";' +
+'  var names = { digitalLeft1: "Left edge, line 1 (top)", digitalLeft2: "Left edge, line 2", digitalRight1: "Right edge, line 1 (top)", digitalRight2: "Right edge, line 2",' +
+'    digitalLeft3: outer + " edge, line 1", digitalRight3: outer + " edge, line 2", digitalBottom: "Complication next to the clock" };' +
+'  return names[slotKey] || def.label;' +
+'}' +
 'function openSlotEditor(slotKey) {' +
 '  var def = SLOT_DEFS[slotKey];' +
 '  if (!def) return;' +
 '  CURRENT_SLOT_KEY = slotKey;' +
-'  document.getElementById("slotEditTitle").textContent = def.label;' +
+'  document.getElementById("slotEditTitle").textContent = slotLabel(slotKey, def);' +
 '  var contentVal = document.getElementById(def.contentId).value;' +
 '  var colorVal = document.getElementById(def.colorId).value;' +
 '  var categoryId = categoryForContentId(contentVal);' +
@@ -3633,6 +3730,7 @@ configPlugins.pluginScript(current) +
 '  contentSelect.disabled = slotEditContentDisabled(categoryId);' +
 '  slotEditCategoryHelpUpdate(categoryId);' +
 '  setSlotEditorColorGroupVisibility(contentVal);' +
+'  permissionWarningUpdate();' +
 '  renderSlotEditPrimitiveStrip(contentVal);' +
 '  setSlotEditorColorButtons(colorVal);' +
 '  composerOpen(def);' +
@@ -4150,6 +4248,7 @@ configPlugins.pluginScript(current) +
 '      if (radiusVal) radiusVal.textContent = entry.centerCircle.Radius + "px";' +
 '    }' +
 '    if (entry.centerCircle.Color !== undefined) document.getElementById("centerCircleColor").value = entry.centerCircle.Color;' +
+'    if (entry.centerCircle.Outline !== undefined) document.getElementById("centerCircleOutline").value = entry.centerCircle.Outline;' +
 '  }' +
 '  if (entry.shadow) {' +
 '    if (entry.shadow.Translucent !== undefined) {' +
@@ -4390,6 +4489,8 @@ configPlugins.pluginScript(current) +
 // Besides the four sections, two small popups hold style settings that have no
 // control in a section: Center circle (radius, colour) and Shadow style
 // (solid/translucent, angle). They are part of a style too.
+'var IS_ROUND = ' + (current.platformRound ? 'true' : 'false') + ';\n' +
+'var SCREEN_W = ' + (current.platformRound ? 260 : 200) + ', SCREEN_H = ' + (current.platformRound ? 260 : 228) + ';\n' +
 'var PRESET_SCOPE_IDS = ["section-style", "section-colors", "section-corners", "section-animation", "centerCircleModal", "shadowStyleModal"];' +
 'function collectStyleCornersJson() {' +
 '  var obj = {};' +
@@ -4429,7 +4530,10 @@ configPlugins.pluginScript(current) +
 // Restore the plugin slot assignments first: the Features pickers rebuilt below read them.
 // Styles saved before this existed have none; the current assignments are left alone then.
 '  if (obj && Array.isArray(obj.__pluginSlots) && typeof PLUGIN_SLOTS !== "undefined") {' +
-'    for (var psi = 0; psi < PLUGIN_SLOT_COUNT; psi++) PLUGIN_SLOTS[psi] = typeof obj.__pluginSlots[psi] === "string" ? obj.__pluginSlots[psi] : "";' +
+// The slot table is shared by every platform: merge the style's sources into it instead of replacing it.
+'    var remapped = remapPresetPluginSlots(obj, PLUGIN_SLOTS, PLUGIN_OTHER_USED, PRIM_PLUGIN_TEXT_ID);' +
+'    for (var psi = 0; psi < PLUGIN_SLOT_COUNT; psi++) PLUGIN_SLOTS[psi] = remapped.slots[psi];' +
+'    obj = remapped.preset;' +
 '  }' +
 '  Object.keys(obj).forEach(function (id) {' +
 '    if (id === "__pluginSlots") return;' +
@@ -4448,6 +4552,7 @@ configPlugins.pluginScript(current) +
 '  if (shAngleOut) shAngleOut.textContent = document.getElementById("shadowAngle").value + "\u00b0";' +
 '  selectVerticalOption("bgAnimModeGroup", "bgAnimMode", document.getElementById("bgAnimMode").value);' +
 '  selectVerticalOption("shakeAnimModeGroup", "shakeAnimMode", document.getElementById("shakeAnimMode").value);' +
+'  selectVerticalOption("btLostVibeGroup", "btLostVibe", document.getElementById("btLostVibe").value);' +
 '  onBottomStyleChange();' +
 '  onMarkerStyleChange();' +
 '  updateHandStyleButtonLabel();' +
@@ -4609,7 +4714,7 @@ configPlugins.pluginScript(current) +
 // right/green is the saved preset it's changing into -- see
 // showConfirm()'s own images param comment for the shared red=FROM,
 // green=TO convention both directions use.
-'  showConfirm("Apply preset", \'Apply "\' + name + \'"? This replaces your current Style, Colors, and Features settings.\', function () {' +
+'  showConfirm("Apply preset", \'Apply "\' + name + \'"? This replaces your current Style, Colors, and Complications settings.\', function () {' +
 '    applyStyleCornersJson(obj);' +
 '  }, (currentImg && savedImg) ? { images: { left: currentImg, right: savedImg } } : null);' +
 '}' +
@@ -5704,10 +5809,10 @@ require('./config/config-runtime') +
 '}' +
 'function computeFeaturesSubheader() {' +
 '  var count = countActiveFeatures();' +
-'  if (count === 0) return "No features active";' +
+'  if (count === 0) return "No complications active";' +
 '  var fontId = parseInt(document.getElementById("cornerFont").value, 10);' +
 '  var fontName = fontLookupEntry(fontId).label;' +
-'  return count + " feature" + (count === 1 ? "" : "s") + " active in " + fontName;' +
+'  return count + " complication" + (count === 1 ? "" : "s") + " active in " + fontName;' +
 '}' +
 // "Planets"/"second hand" here refer to the ON-SHAKE animations
 // (Planet seek/Smooth second hand -- see the "On shake animation"
@@ -5722,6 +5827,7 @@ require('./config/config-runtime') +
 '  if (shake === "2" || shake === "3") shakeParts.push("planets");' +
 '  if (shake === "1" || shake === "3") shakeParts.push("second hand");' +
 '  if (shakeParts.length) parts.push(shakeParts.join(" and ") + " on shake");' +
+'  if (document.getElementById("shakeHandsTranslucent").checked) parts.push("semi-transparent hands on shake");' +
 '  if (!parts.length) return "No animations active";' +
 '  var s = parts.join(", ");' +
 '  return s.charAt(0).toUpperCase() + s.slice(1);' +
@@ -5764,14 +5870,24 @@ require('./config/config-runtime') +
 '}' +
 'function computeOtherSubheader() {' +
 '  var mode = document.getElementById("hourlyVibeMode").value;' +
-'  if (mode === "0") return "Hourly vibrations off";' +
+'  if (mode === "0") return "Hourly indications off";' +
 '  var when = mode === "1" ? "on full hours" : (document.getElementById("hourlyVibeIntervalMin").value + " min interval");' +
-'  return "Hourly vibrations: " + when;' +
+'  return "Hourly indications: " + when;' +
+'}' +
+'function formatMinutes(v) {' +
+'  var n = parseInt(v, 10);' +
+'  if (isNaN(n)) return String(v);' +
+'  if (n < 60) return n + " min";' +
+'  var h = Math.floor(n / 60), m = n % 60;' +
+'  return h + " h" + (m ? " " + m + " min" : "");' +
+'}' +
+'function onLocTriggerChange() {' +
+'  document.getElementById("locTriggerOptions").style.display = document.getElementById("locTriggerEnabled").checked ? "" : "none";' +
 '}' +
 'function computeUpdatesSubheader() {' +
 '  var mins = document.getElementById("updateMins").value;' +
 '  var saver = document.getElementById("batterySaverEnabled").checked;' +
-'  return mins + " minute interval, battery preserver " + (saver ? "on" : "off");' +
+'  return formatMinutes(mins) + " interval, battery preserver " + (saver ? "on" : "off");' +
 '}' +
 'function formatTestDateTime(val) {' +
 '  if (!val) return null;' +

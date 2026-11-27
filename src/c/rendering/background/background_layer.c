@@ -53,8 +53,9 @@ typedef struct {
 // Symmetric integer division with rounding to nearest integer for sub-pixel precision
 static int32_t bg_anim_ease_out_1000(int32_t t) {
   int32_t inv = 1000 - t;
-  int64_t inv3 = ((int64_t)inv * inv * inv) / 1000000;
-  int32_t r = 1000 - (int32_t)inv3;
+  if (inv < 0) inv = 0; else if (inv > 1000) inv = 1000; // keeps inv^3 inside 32 bits
+  int32_t inv3 = (inv * inv * inv) / 1000000;
+  int32_t r = 1000 - inv3;
   return (r > 1000) ? 1000 : r;
 }
 
@@ -90,7 +91,7 @@ static void canvas_update_proc(Layer *layer, GContext *ctx) {
     if (progress > 1000) progress = 1000;
     int32_t eased = bg_anim_ease_out_1000(progress);
     time_t past = now - 2 * 3600; // "a couple hours ago"
-    sky_now = past + (time_t)(((int64_t)(now - past) * eased) / 1000);
+    sky_now = past + (time_t)render_math_muldiv((int32_t)(now - past), eased, 1000);
   }
 
 // Computed early -- cheap (just interpolation, no drawing) -- since

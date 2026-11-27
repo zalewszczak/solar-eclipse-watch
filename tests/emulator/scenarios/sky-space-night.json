@@ -1,0 +1,15 @@
+{
+  "name": "sky-space-night",
+  "group": "sky",
+  "description": "Style 3 (space sky) at night with the major stars on.",
+  "exampleStyle": 3,
+  "preset": {
+    "skyMode": "2"
+  },
+  "settings": {
+    "CONFIG_SHOW_MAJOR_STARS": "true"
+  },
+  "clock": {
+    "time": "22:40:00"
+  }
+}

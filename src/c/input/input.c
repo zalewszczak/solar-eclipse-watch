@@ -43,7 +43,7 @@ static bool s_input_planet_seek_compass_low_accuracy = true;
 
 static int32_t compass_heading_to_degrees(CompassHeadingData data) {
   CompassHeading clockwise = TRIG_MAX_ANGLE - data.true_heading;
-  int32_t heading = (int32_t)(((int64_t)clockwise * 360) / TRIG_MAX_ANGLE) % 360;
+  int32_t heading = ((int32_t)clockwise * 360) / TRIG_MAX_ANGLE % 360;
   if (heading < 0) heading += 360;
   return heading;
 }
@@ -199,7 +199,10 @@ static void shake_anim_timer_callback(void *data) {
     s_shake_anim_timer = NULL;
     compass_heading_service_maybe_unsubscribe();
   } else {
-    s_shake_anim_timer = app_timer_register(SHAKE_ANIM_FRAME_MS, shake_anim_timer_callback, NULL);
+    // Nothing but the hands' translucency changes in mode 0, so redraw slowly.
+    uint32_t delay = SHAKE_ANIM_FRAME_MS;
+    if (s_data->shake_anim_mode == 0) delay = remaining > 500 ? 500 : (uint32_t)remaining + 1;
+    s_shake_anim_timer = app_timer_register(delay, shake_anim_timer_callback, NULL);
   }
   if (s_callbacks.animation_frame)
     s_callbacks.animation_frame(still_active, (uint32_t)elapsed,
@@ -207,7 +210,7 @@ static void shake_anim_timer_callback(void *data) {
 }
 
 static void maybe_start_shake_animation(void) {
-  if (s_data->shake_anim_mode == 0) return;
+  if (s_data->shake_anim_mode == 0 && !s_data->shake_hands_translucent) return;
   if (eclipse_status_is_active(s_data, time(NULL))) return;
   if (shake_anim_wants_planet_seek(s_data->shake_anim_mode) && s_data->has_eclipse) return;
   s_shake_anim_active = true;

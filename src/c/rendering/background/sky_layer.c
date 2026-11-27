@@ -249,14 +249,14 @@ static void top_gradient_update_proc(Layer *layer, GContext *ctx) {
   SkyRgb top, band, hz;
   int16_t band_y;
   bool flat_black;
-// virtual_top_y 0 / virtual_total_h 228 -- this strip is always the
-  sky_layer_compute_wash(d, time(NULL), 0, 228, &top, &band, &band_y, &hz, &flat_black);
+// virtual_top_y 0 / virtual_total_h = screen height -- this strip is always the
+  sky_layer_compute_wash(d, time(NULL), 0, PBL_DISPLAY_HEIGHT, &top, &band, &band_y, &hz, &flat_black);
   if (flat_black) {
     graphics_context_set_fill_color(ctx, GColorBlack);
     graphics_fill_rect(ctx, bounds, 0, GCornerNone);
     return;
   }
-  sky_layer_fill_gradient(ctx, bounds, 0, 228, top, band, band_y, hz);
+  sky_layer_fill_gradient(ctx, bounds, 0, PBL_DISPLAY_HEIGHT, top, band, band_y, hz);
 }
 
 Layer *sky_layer_top_gradient_create(GRect frame) {

@@ -65,22 +65,8 @@ static const SimpleFieldMapping SIMPLE_FIELD_MAP[] = {
   { MK_VIS_SCORE, F_U8, offsetof(EclipseData, vis_score_pct) },
   { MK_WEATHER_SOURCES, F_U8, offsetof(EclipseData, weather_sources) },
   { MK_WEATHER_CONDITION, F_U8, offsetof(EclipseData, weather_condition) },
-  { MK_WIND_DIR_DEG, F_I16, offsetof(EclipseData, wind_dir_deg) },
-  { MK_DEW_POINT_C, F_I16, offsetof(EclipseData, dew_point_c) },
-  { MK_PRESSURE_HPA, F_I16, offsetof(EclipseData, pressure_hpa) },
-  { MK_AQI_US, F_U16, offsetof(EclipseData, aqi_us) },
-  { MK_AQI_EU, F_U16, offsetof(EclipseData, aqi_eu) },
-  { MK_ALTITUDE_M, F_I16, offsetof(EclipseData, altitude_m) },
   { MK_AURORA_KP_X10, F_U8, offsetof(EclipseData, aurora_kp_x10) },
   { MK_AURORA_ERROR_CODE, F_U8, offsetof(EclipseData, aurora_error_code) },
-  { MK_WEATHER_TEMP_C, F_I16, offsetof(EclipseData, weather_temp_c) },
-  { MK_WEATHER_TEMP_HIGH_C, F_I16, offsetof(EclipseData, temp_high_c) },
-  { MK_WEATHER_TEMP_LOW_C, F_I16, offsetof(EclipseData, temp_low_c) },
-  { MK_UV_INDEX_X10, F_U8, offsetof(EclipseData, uv_index_x10) },
-  { MK_UV_INDEX_CURRENT_X10, F_U8, offsetof(EclipseData, uv_index_current_x10) },
-  { MK_RAIN_CHANCE_PCT, F_U8, offsetof(EclipseData, rain_chance_pct) },
-  { MK_HUMIDITY_PCT, F_U8, offsetof(EclipseData, humidity_pct) },
-  { MK_WIND_SPEED_KMH, F_I16, offsetof(EclipseData, wind_speed_kmh) },
   { MK_SKY_SAMPLE_START, F_TIME, offsetof(EclipseData, sky_sample_start) },
   { MK_SKY_SAMPLE_INTERVAL, F_U32, offsetof(EclipseData, sky_sample_interval_s) },
   { MK_CLOUD_ALTITUDE_PCT, F_U8, offsetof(EclipseData, cloud_altitude_pct) },
@@ -109,11 +95,6 @@ static const SimpleFieldMapping SIMPLE_FIELD_MAP[] = {
   // Primitive-feature support fields (PKJS-computed icon category/colors, shake-only slots).
   { MK_WEATHER_ICON_CATEGORY, F_U8, offsetof(EclipseData, weather_icon_category) },
   { MK_WEATHER_ICON_COLOR, F_U8, offsetof(EclipseData, weather_icon_color) },
-  { MK_ALTITUDE_COLOR, F_U8, offsetof(EclipseData, altitude_color) },
-  { MK_PRESSURE_COLOR, F_U8, offsetof(EclipseData, pressure_color) },
-  { MK_AQI_COLOR, F_U8, offsetof(EclipseData, aqi_color) },
-  { MK_AURORA_KP_COLOR, F_U8, offsetof(EclipseData, aurora_kp_color) },
-  { MK_METEOR_COLOR, F_U8, offsetof(EclipseData, meteor_color) },
   // Settings that also raise a presentation change flag.
   { MK_SHADOW_ANGLE, F_U16 | FL_HANDS, offsetof(EclipseData, shadow_angle_deg) },
 };
@@ -121,9 +102,7 @@ static const SimpleFieldMapping SIMPLE_FIELD_MAP[] = {
 // Additional fields applied only to valid payloads.
 static const SimpleFieldMapping SIMPLE_FIELD_MAP_VALID[] = {
   { MK_WEATHER_ICON_STYLE, F_U8, offsetof(EclipseData, icon_style) },
-  { MK_AQI_UNIT, F_U8, offsetof(EclipseData, aqi_unit) },
   { MK_AURORA_VISIBILITY_PCT, F_U8 | FL_CANVAS, offsetof(EclipseData, aurora_visibility_pct) },
-  { MK_ALTITUDE_UNIT, F_U8, offsetof(EclipseData, altitude_unit) },
 };
 
 static uint32_t apply_simple_fields(DictionaryIterator *iter, EclipseData *d,
@@ -163,12 +142,15 @@ _Static_assert(sizeof(time_t) == 4, "PLANET_RISE/SET wire format assumes a 4-byt
 
 // Applied to every message, including invalid payloads.
 static const BlobFieldMapping BLOB_FIELD_MAP[] = {
+#ifndef PBL_ROUND // corner fields do not exist on a round screen; the phone still sends them, they are ignored
   { MK_CORNER_COLOR_MODE, 1, offsetof(EclipseData, corner_color_mode), 4 },
   { MK_CORNER_PRIMITIVE_IDS, 1, offsetof(EclipseData, corner_primitive_ids), 40 }, // 4 * 10, see eclipse_data.h
   { MK_CORNER_PRIMITIVE_AUX, 1, offsetof(EclipseData, corner_primitive_aux), 40 },
+#endif
   { MK_EDGE_LINE_PRIMITIVE_IDS, 1, offsetof(EclipseData, edge_line_primitive_ids), 80 }, // 8 * 10, see eclipse_data.h
   { MK_EDGE_LINE_PRIMITIVE_AUX, 1, offsetof(EclipseData, edge_line_primitive_aux), 80 },
-  { MK_PLUGIN_TEXTS, 1, offsetof(EclipseData, plugin_text), PLUGIN_SLOT_COUNT * PLUGIN_TEXT_LEN },
+  { MK_PHONE_SLOTS, 1, offsetof(EclipseData, phone_slots), PHONE_SLOTS_BYTES },
+  { MK_MEDIA_INFO, 1, offsetof(EclipseData, media_info), sizeof(((EclipseData *)0)->media_info) },
   { MK_OVERHEAD_OBJECTS, 8, offsetof(EclipseData, overhead_objects), MAX_OVERHEAD_OBJECTS * 8 },
 };
 
@@ -204,10 +186,6 @@ static void apply_blob_fields(DictionaryIterator *iter, EclipseData *d,
 }
 
 // Planet sample rows are packed on the wire and expanded to fixed-width destination rows.
-_Static_assert(offsetof(EclipseData, forecast_condition) == offsetof(EclipseData, forecast_temp_color) + FORECAST_SLOT_COUNT &&
-               offsetof(EclipseData, forecast_icon_category) == offsetof(EclipseData, forecast_condition) + FORECAST_SLOT_COUNT,
-               "FORECAST blob needs adjacent color/condition/icon arrays");
-
 static void apply_planet_grid(DictionaryIterator *iter, uint8_t key_index, void *dst_rows) {
   Tuple *t = dict_find(iter, MESSAGE_KEY_MESSAGE_TYPE + key_index);
   if (!t) return;
@@ -220,52 +198,13 @@ static void apply_planet_grid(DictionaryIterator *iter, uint8_t key_index, void 
   }
 }
 
-// Scattered single-byte fields that always travel together as one group are packed
-// into one wire blob instead of one AppMessage key per field. Every field here is u8 or
-// bool (bool's wire/storage representation is identical: a single 0/1 byte), so one shared
-// apply function covers all groups -- just a list of destination offsets, applied
-// positionally against the incoming blob's bytes. The order of each table must match the
-// order the phone builds the blob in (comms/message-encoder.js). Only fields that are NEW
-// with the primitive-feature architecture travel this way; Eclipz's older settings keep
-// their own keys.
-static void apply_scattered_u8_blob(DictionaryIterator *iter, EclipseData *d, uint8_t key_index,
-                                     const uint16_t *offsets, uint8_t count) {
-  Tuple *t = dict_find(iter, MESSAGE_KEY_MESSAGE_TYPE + key_index);
-  if (!t) return;
-  uint16_t len = t->length;
-  if (len > count) len = count; // defensive: never read past either side's declared field count
-  const uint8_t *src = t->value->data;
-  for (uint16_t i = 0; i < len; i++) {
-    *((uint8_t *)d + offsets[i]) = src[i];
-  }
-}
-
-// Settings block: the 36 single-byte phone settings (struct EclipseData's anonymous
+// Settings block: the 40 single-byte phone settings (struct EclipseData's anonymous
 // block, in wire order) arrive as one SETTINGS_U8_BLOB and are copied in one go.
 #define SETTINGS_BLOCK_FIRST temp_unit
 #define SETTINGS_BLOCK_LAST  primitive_tight_mask_hi
-#define SETTINGS_BLOCK_LEN   36
+#define SETTINGS_BLOCK_LEN   40
 _Static_assert(offsetof(EclipseData, SETTINGS_BLOCK_LAST) - offsetof(EclipseData, SETTINGS_BLOCK_FIRST) + 1 == SETTINGS_BLOCK_LEN,
                "settings block must be exactly SETTINGS_BLOCK_LEN contiguous bytes");
-
-// Group 2 (2 fields): cloud/visibility readout gradient colors.
-static const uint16_t WEATHER_CLOUD_BLOB_OFFSETS[] = {
-  offsetof(EclipseData, cloud_cover_color),
-  offsetof(EclipseData, vis_score_color),
-};
-
-// Group 3 (9 fields): gradient colors of the main weather readouts.
-static const uint16_t WEATHER_MAIN_BLOB_OFFSETS[] = {
-  offsetof(EclipseData, current_temp_color),
-  offsetof(EclipseData, temp_high_color),
-  offsetof(EclipseData, temp_low_color),
-  offsetof(EclipseData, feels_like_color),
-  offsetof(EclipseData, uv_daily_color),
-  offsetof(EclipseData, uv_current_color),
-  offsetof(EclipseData, rain_chance_color),
-  offsetof(EclipseData, humidity_color),
-  offsetof(EclipseData, wind_speed_color),
-};
 
 // Bounded C-string fields (valid payloads only), one table row each.
 typedef struct {
@@ -276,27 +215,7 @@ typedef struct {
 
 #define CSTR(k, f) { MK_##k, (uint8_t)sizeof(((EclipseData *)0)->f), offsetof(EclipseData, f) }
 static const CStringMapping CSTRING_MAP[] = {
-  CSTR(LOCATION_NAME, location_name),
   CSTR(METEOR_SHOWER_NAME, meteor_shower_name),
-  CSTR(METEOR_DISPLAY, meteor_display),
-  CSTR(MOON_PHASE_DISPLAY, moon_phase_display),
-  CSTR(SATURN_RINGS_DISPLAY, saturn_rings_display),
-  CSTR(AURORA_KP_DISPLAY, aurora_kp_display),
-  CSTR(CURRENT_TEMP_DISPLAY, current_temp_display),
-  CSTR(TEMP_HIGH_DISPLAY, temp_high_display),
-  CSTR(TEMP_LOW_DISPLAY, temp_low_display),
-  CSTR(FEELS_LIKE_DISPLAY, feels_like_display),
-  CSTR(UV_DAILY_DISPLAY, uv_daily_display),
-  CSTR(UV_CURRENT_DISPLAY, uv_current_display),
-  CSTR(RAIN_CHANCE_DISPLAY, rain_chance_display),
-  CSTR(HUMIDITY_DISPLAY, humidity_display),
-  CSTR(WIND_SPEED_DISPLAY, wind_speed_display),
-  CSTR(CLOUD_COVER_DISPLAY, cloud_cover_display),
-  CSTR(VIS_SCORE_DISPLAY, vis_score_display),
-  CSTR(ALTITUDE_DISPLAY, altitude_display),
-  CSTR(DEW_POINT_DISPLAY, dew_point_display),
-  CSTR(PRESSURE_DISPLAY, pressure_display),
-  CSTR(AQI_DISPLAY, aqi_display),
 };
 
 static void apply_cstrings(DictionaryIterator *iter, EclipseData *d) {
@@ -377,6 +296,7 @@ CommsChangeFlags comms_decoder_apply(DictionaryIterator *iter, EclipseData *data
   }
 
   // Feature layout and values are recomputed for every decoded message.
+  if (dict_find(iter, MESSAGE_KEY_MESSAGE_TYPE + MK_MEDIA_INFO)) d->media_stamp = time(NULL);
   changes |= COMMS_CHANGE_FEATURES;
 
   if (!d->valid) return changes;
@@ -397,23 +317,6 @@ CommsChangeFlags comms_decoder_apply(DictionaryIterator *iter, EclipseData *data
   }
 
   changes |= apply_simple_fields(iter, d, SIMPLE_FIELD_MAP_VALID, NELEM(SIMPLE_FIELD_MAP_VALID));
-  apply_scattered_u8_blob(iter, d, MK_WEATHER_CLOUD_U8_BLOB, WEATHER_CLOUD_BLOB_OFFSETS, NELEM(WEATHER_CLOUD_BLOB_OFFSETS));
-  apply_scattered_u8_blob(iter, d, MK_WEATHER_MAIN_U8_BLOB, WEATHER_MAIN_BLOB_OFFSETS, NELEM(WEATHER_MAIN_BLOB_OFFSETS));
-
-  // FORECAST blob, 4 x FORECAST_SLOT_COUNT bytes: temp C (+50 offset, 255 =
-  // unavailable), packed temp colour, condition, icon category. Indices 0-5
-  // are the next 1-6 hours, 6-8 the next 1-3 days, 9-14 hours 7-12 ahead.
-  if ((t = dict_find(iter, base + MK_FORECAST)) && t->length >= 4 * FORECAST_SLOT_COUNT) {
-    const uint8_t *raw = t->value->data;
-    for (int i = 0; i < FORECAST_SLOT_COUNT; i++) {
-      d->forecast_temp_c[i] = (raw[i] == 255) ? -128 : ((int16_t)raw[i] - 50);
-    }
-    memcpy(d->forecast_temp_color, raw + FORECAST_SLOT_COUNT, 3 * FORECAST_SLOT_COUNT);
-  }
-  if ((t = dict_find(iter, base + MK_FORECAST_TEMP_DISPLAYS)) && t->length >= sizeof(d->forecast_temp_display)) {
-    memcpy(d->forecast_temp_display, t->value->data, sizeof(d->forecast_temp_display));
-    for (int i = 0; i < FORECAST_SLOT_COUNT; i++) d->forecast_temp_display[i][5] = '\0';
-  }
 
   apply_blob_fields(iter, d, BLOB_FIELD_MAP_VALID, NELEM(BLOB_FIELD_MAP_VALID));
   apply_planet_grid(iter, MK_PLANET_ALT_SAMPLES, d->planet_alt_decideg);

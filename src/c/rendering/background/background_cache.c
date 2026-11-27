@@ -39,27 +39,25 @@ void background_cache_capture(BackgroundCache *cache, GContext *ctx, GRect bound
   GBitmap *fb = graphics_capture_frame_buffer(ctx);
   if (!fb) return;
 
-  uint8_t *src_base = gbitmap_get_data(fb);
-  uint16_t src_stride = gbitmap_get_bytes_per_row(fb);
-  GRect fb_bounds = gbitmap_get_bounds(fb);
   uint8_t *dst_base = gbitmap_get_data(cache->bitmap);
   uint16_t dst_stride = gbitmap_get_bytes_per_row(cache->bitmap);
+  GRect fb_bounds = gbitmap_get_bounds(fb);
 
   int16_t copy_w = bounds.size.w;
   int16_t copy_h = bounds.size.h;
-  if (bounds.origin.x + copy_w > fb_bounds.size.w) {
-    copy_w = fb_bounds.size.w - bounds.origin.x;
-  }
-  if (bounds.origin.y + copy_h > fb_bounds.size.h) {
-    copy_h = fb_bounds.size.h - bounds.origin.y;
-  }
+  if (bounds.origin.x + copy_w > fb_bounds.size.w) copy_w = fb_bounds.size.w - bounds.origin.x;
+  if (bounds.origin.y + copy_h > fb_bounds.size.h) copy_h = fb_bounds.size.h - bounds.origin.y;
 
-  if (copy_w > 0 && copy_h > 0) {
-    for (int16_t y = 0; y < copy_h; y++) {
-      uint8_t *src_row = src_base + (bounds.origin.y + y) * src_stride + bounds.origin.x;
-      uint8_t *dst_row = dst_base + y * dst_stride;
-      memcpy(dst_row, src_row, copy_w);
-    }
+  // Rows go through gbitmap_get_data_row_info: on the round watch the frame buffer rows differ in
+  // length and start, and only [min_x, max_x] of each row exists (on the rectangular watch that is
+  // the whole row). Pixels outside the circle are never visible, so they are simply not copied.
+  for (int16_t y = 0; y < copy_h; y++) {
+    const GBitmapDataRowInfo ri = gbitmap_get_data_row_info(fb, (uint16_t)(bounds.origin.y + y));
+    int16_t x0 = bounds.origin.x, x1 = bounds.origin.x + copy_w - 1;
+    if (x0 < (int16_t)ri.min_x) x0 = (int16_t)ri.min_x;
+    if (x1 > (int16_t)ri.max_x) x1 = (int16_t)ri.max_x;
+    if (x1 < x0) continue;
+    memcpy(dst_base + y * dst_stride + (x0 - bounds.origin.x), ri.data + x0, (size_t)(x1 - x0 + 1));
   }
 
   graphics_release_frame_buffer(ctx, fb);

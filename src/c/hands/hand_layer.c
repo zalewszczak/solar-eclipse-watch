@@ -1,3 +1,4 @@
+#include "../rendering/render_math.h"
 #include "./hand_layer.h"
 #include "./hand_geometry.h"
 #include "../graphics/subpixel.h"
@@ -46,14 +47,38 @@ static void draw_hand_shape_from_geometry(GContext *ctx, const HandGeometry *geo
 }
 
 
-static void draw_hand_outline_from_geometry(GContext *ctx, const HandGeometry *geo,
-                                             GColor color, bool dithered) {
+// One outline pass; dx_fp/dy_fp shift every point (used to thicken the outline).
+static void draw_hand_outline_once(GContext *ctx, const HandGeometry *geo, int32_t dx_fp, int32_t dy_fp,
+                                   GColor color, bool dithered) {
   for (int i = 0; i < geo->n_polys; i++) {
-    subpixel_stroke_polygon_fp(ctx, geo->polys[i].pts, geo->polys[i].n, color, dithered);
+    FGPoint pts[HAND_MAX_POLY_PTS];
+    int n = geo->polys[i].n;
+    if (n > HAND_MAX_POLY_PTS) n = HAND_MAX_POLY_PTS;
+    for (int k = 0; k < n; k++) {
+      pts[k] = geo->polys[i].pts[k];
+      pts[k].x += dx_fp;
+      pts[k].y += dy_fp;
+    }
+    subpixel_stroke_polygon_fp(ctx, pts, n, color, dithered);
   }
   for (int i = 0; i < geo->n_circles; i++) {
-    subpixel_stroke_circle_fp(ctx, geo->circles[i].center, geo->circles[i].radius_fp, color, dithered);
+    FGPoint c = geo->circles[i].center;
+    c.x += dx_fp;
+    c.y += dy_fp;
+    subpixel_stroke_circle_fp(ctx, c, geo->circles[i].radius_fp, color, dithered);
   }
+}
+
+static void draw_hand_outline_from_geometry(GContext *ctx, const HandGeometry *geo,
+                                             GColor color, bool dithered, bool thick) {
+  draw_hand_outline_once(ctx, geo, 0, 0, color, dithered);
+  if (!thick) return;
+  // Thick: repeat the outline one pixel away in all eight directions.
+  const int32_t one = (int32_t)1 << SUBPIXEL_BITS;
+  static const int8_t DIRS[8][2] = {
+    {1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}
+  };
+  for (int i = 0; i < 8; i++) draw_hand_outline_once(ctx, geo, DIRS[i][0] * one, DIRS[i][1] * one, color, dithered);
 }
 
 
@@ -115,10 +140,10 @@ static void draw_hand_shadow_once_fp(GContext *ctx, FGPoint center, int32_t angl
                                       bool shadow_translucent_style, uint16_t shadow_angle_deg) {
   if (!cfg->shadow_enabled) return;
 
-  int32_t shadow_native_angle = (int32_t)(((int64_t)shadow_angle_deg * TRIG_MAX_ANGLE) / 360);
+  int32_t shadow_native_angle = render_math_muldiv(shadow_angle_deg, TRIG_MAX_ANGLE, 360);
   int32_t dist_fp = (int32_t)cfg->shadow_distance_px << SUBPIXEL_BITS;
-  int32_t dx = (int32_t)(((int64_t)dist_fp * sin_lookup(shadow_native_angle)) / TRIG_MAX_RATIO);
-  int32_t dy = -(int32_t)(((int64_t)dist_fp * cos_lookup(shadow_native_angle)) / TRIG_MAX_RATIO);
+  int32_t dx = render_math_mul_q16(dist_fp, sin_lookup(shadow_native_angle));
+  int32_t dy = -render_math_mul_q16(dist_fp, cos_lookup(shadow_native_angle));
   FGPoint shadow_center = subpixel_fgpoint_new(center.x + dx, center.y + dy);
 
   HandGeometry geo;
@@ -151,7 +176,7 @@ static void draw_hand_shadow_once_fp(GContext *ctx, FGPoint center, int32_t angl
 void hand_layer_draw(GContext *ctx, GPoint center, int32_t angle, const HandConfig *cfg,
                       GColor main_color, GColor accent_color, GColor bg_color,
                       bool shadow_translucent_style, uint16_t shadow_angle_deg,
-                      uint16_t length_scale_1000) {
+                      uint16_t length_scale_1000, bool thick_outline) {
   
   
   
@@ -195,7 +220,7 @@ void hand_layer_draw(GContext *ctx, GPoint center, int32_t angle, const HandConf
     
     
     GColor outline_color = resolve_scheme_color(cfg->outline_color, main_color, accent_color, bg_color);
-    draw_hand_outline_from_geometry(ctx, &geo, outline_color, cfg->translucent);
+    draw_hand_outline_from_geometry(ctx, &geo, outline_color, cfg->translucent, thick_outline);
   }
 
   if (cfg->color != 3) { 
@@ -204,9 +229,14 @@ void hand_layer_draw(GContext *ctx, GPoint center, int32_t angle, const HandConf
 }
 
 void hand_layer_draw_center_circle(GContext *ctx, GPoint center, uint8_t radius, uint8_t color_choice,
+                                    uint8_t outline, uint8_t outline_px,
                                     GColor main_color, GColor accent_color, GColor bg_color) {
   if (radius == 0) return;
   GColor color = resolve_scheme_color(color_choice, main_color, accent_color, bg_color);
   FGPoint center_fp = subpixel_fgpoint_from_gpoint(center);
+  if (outline > 0) { // outline = colour choice + 1
+    GColor oc = resolve_scheme_color((uint8_t)(outline - 1), main_color, accent_color, bg_color);
+    subpixel_fill_circle_fp(ctx, center_fp, (int32_t)(radius + outline_px) << SUBPIXEL_BITS, oc, false);
+  }
   subpixel_fill_circle_fp(ctx, center_fp, (int32_t)radius << SUBPIXEL_BITS, color, false);
 }

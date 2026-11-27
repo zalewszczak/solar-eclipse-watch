@@ -28,6 +28,7 @@ var fs = require('fs');
 var path = require('path');
 
 var SOURCE_DIR = path.join(__dirname, '..', 'resources', 'example-styles');
+var ROUND_DIR = path.join(SOURCE_DIR, 'round');   // round (gabbro) screenshots: resources/example-styles/round/<n>.png
 var OUTPUT_FILE = path.join(__dirname, '..', 'src', 'pkjs', 'data', 'generated', 'example-style-images.js');
 var SUFFIX = '.png';
 
@@ -55,12 +56,24 @@ files.forEach(function (file) {
   found.push(stem);
 });
 
+var entriesRound = {};
+if (fs.existsSync(ROUND_DIR)) {
+  fs.readdirSync(ROUND_DIR).forEach(function (file) {
+    var m = /^([0-9]+)\.png$/.exec(file);
+    if (!m) return;
+    var buf = fs.readFileSync(path.join(ROUND_DIR, file));
+    totalBytes += buf.length;
+    entriesRound[m[1]] = 'data:image/png;base64,' + buf.toString('base64');
+  });
+}
+
 var lines = [];
 lines.push('// GENERATED FILE -- do not edit by hand.');
 lines.push('// Produced by scripts/generate-example-style-previews.js from');
-lines.push('// resources/example-styles/<n>.png. Re-run that script after adding or');
+lines.push('// resources/example-styles/<n>.png (+ round/<n>.png). Re-run that script after adding or');
 lines.push('// changing any example-style screenshot, before `pebble build`.');
 lines.push('module.exports = ' + JSON.stringify(entries, null, 2) + ';');
+lines.push('module.exports.round = ' + JSON.stringify(entriesRound, null, 2) + ';');
 lines.push('');
 
 if (!fs.existsSync(path.dirname(OUTPUT_FILE))) fs.mkdirSync(path.dirname(OUTPUT_FILE), { recursive: true });

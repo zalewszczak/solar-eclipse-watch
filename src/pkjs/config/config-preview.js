@@ -188,8 +188,16 @@ module.exports =
 // day/twilight both show the Sun; night shows the Moon instead (Space
 // view shows both, plus the planets/stars, regardless of time of day,
 // matching background_layer.c\'s own sky_mode==2 handling).
+// Round + "Fisheye sky": same square-to-disc mapping as celestial_place() in celestial_layer.c, in whole-canvas px.
+'function previewFisheye(px, py) {' +
+'  var cv = document.getElementById("previewCanvas"), fe = document.getElementById("fisheyeSky");' +
+'  if (!IS_ROUND || !fe || !fe.checked) return { x: px, y: py };' +
+'  var hw = cv.width / 2, hh = cv.height / 2;' +
+'  var u = Math.max(-1, Math.min(1, (px - hw) / hw)), v = Math.max(-1, Math.min(1, (py - hh) / hh));' +
+'  return { x: hw + (px - hw) * 0.9 * Math.sqrt(1 - v * v / 2), y: hh + (py - hh) * 0.9 * Math.sqrt(1 - u * u / 2) };' +
+'}' +
 'function drawCelestialPreview(ctx, x, y, w, h, skyMode, phase, colors, now) {' +
-'  var scale = w / 200;' +
+'  var scale = w / SCREEN_W;' +
 '  var sizePct = parseInt(document.getElementById("sunMoonSize").value, 10) || 75;' +
 '  var sunR = Math.max(3, 20 * scale * sizePct / 100);' +
 '  var moonR = Math.max(3, 16 * scale * sizePct / 100);' +
@@ -203,15 +211,16 @@ module.exports =
 '  if (isSpace) {' +
 '    PLANET_DOTS.forEach(function (p) {' +
 '      ctx.beginPath();' +
-'      ctx.arc(x + w * p.x, y + h * p.y, Math.max(1.5, 3 * scale), 0, 2 * Math.PI);' +
+'      var pp = previewFisheye(x + w * p.x, y + h * p.y);' +
+'      ctx.arc(pp.x, pp.y, Math.max(1.5, 3 * scale), 0, 2 * Math.PI);' +
 '      ctx.fillStyle = p.color;' +
 '      ctx.fill();' +
 '    });' +
 '  }' +
 
-'  var sunX = x + w * 0.72, sunY = y + h * 0.2;' +
-'  var moonX = isSpace ? x + w * 0.35 : x + w * 0.72;' +
-'  var moonY = isSpace ? y + h * 0.38 : y + h * 0.2;' +
+'  var sunPt = previewFisheye(x + w * 0.72, y + h * 0.2);' +
+'  var moonPt = previewFisheye(isSpace ? x + w * 0.35 : x + w * 0.72, isSpace ? y + h * 0.38 : y + h * 0.2);' +
+'  var sunX = sunPt.x, sunY = sunPt.y, moonX = moonPt.x, moonY = moonPt.y;' +
 
 '  if (showSun) {' +
 '    ctx.beginPath();' +
@@ -238,7 +247,7 @@ module.exports =
 
 '  var showIssDot = showIss && (isSpace || phase === "night");' +
 '  if (showIssDot) {' +
-'    var issX = x + w * 0.52, issY = y + h * 0.78;' +
+'    var issPt = previewFisheye(x + w * 0.52, y + h * 0.78), issX = issPt.x, issY = issPt.y;' +
 '    ctx.beginPath();' +
 '    ctx.arc(issX, issY, Math.max(1.5, 3 * scale), 0, 2 * Math.PI);' +
 '    ctx.fillStyle = "#ffffff";' +
@@ -458,7 +467,7 @@ module.exports =
 // space (see readHandConfig()\'s own `scale` comment for why that\'s
 // needed at all).
 'function computeMiddleFeatureMargins(w, h) {' +
-'  var scale = w / 200;' +
+'  var scale = w / SCREEN_W;' +
 '  var margins = { top: 44 * scale, bottom: 40 * scale, left: 30 * scale, right: 30 * scale };' +
 '  var markerStyle = parseInt(document.getElementById("bigAnalogMarkerStyle").value, 10);' +
 '  var isBitmapStyle = markerStyle >= 3 && markerStyle <= 7;' +
@@ -518,7 +527,7 @@ module.exports =
 '  var cornerFontSel = document.getElementById("cornerFont");' +
 '  var cornerOpt = cornerFontSel.options[cornerFontSel.selectedIndex];' +
 '  var cornerEntry = fontLookupEntry(cornerFontSel.value);' +
-'  var cornerScale = w / 200;' +
+'  var cornerScale = w / SCREEN_W;' +
 '  var cornerPx = Math.max(7, Math.min(22, Math.round(cornerEntry.height * cornerScale)));' +
 '  var cornerFontCss = canvasFontFor(cornerOpt.getAttribute("data-preview") || "", cornerPx, cornerFontSel.value);' +
 '  var lineH = Math.round(cornerPx * 1.4);' +
@@ -1054,7 +1063,7 @@ module.exports =
 // innerEccentricity to decide where the numeral sits.
 'function drawBigAnalogPreview(ctx, colors, now, showSeconds, w, h, markerImageDrawn) {' +
 '  var cx = w / 2, cy = h / 2;' +
-'  var scale = w / 200;' + // every hand/shadow dimension below is a real on-watch px value (200x228 screen) -- see readHandConfig()'s own comment
+'  var scale = w / SCREEN_W;' + // every hand/shadow dimension below is a real on-watch px value (200x228 screen) -- see readHandConfig()'s own comment
 '  var markerStyle = parseInt(document.getElementById("bigAnalogMarkerStyle").value, 10);' +
 // Every non-bitmap style (3-7 are the bitmap ones) -- Custom (8) and the
 // None/Braun/Swiss/Classy/Minimal presets (0/1/2/9/10) alike -- draws from
@@ -1087,6 +1096,11 @@ module.exports =
 '  var ccRadius = (parseFloat(document.getElementById("centerCircleRadius").value) || 0) * scale;' +
 '  if (ccRadius > 0) {' +
 '    var ccColor = resolveHandPreviewColor(document.getElementById("centerCircleColor").value, colors) || colors.text;' +
+'    var ccOut = document.getElementById("centerCircleOutline").value;' +
+'    if (ccOut !== "off") {' +
+'      ctx.fillStyle = resolveHandPreviewColor(ccOut, colors) || colors.text;' +
+'      ctx.beginPath(); ctx.arc(cx, cy, ccRadius + scale * 1.5, 0, 2 * Math.PI); ctx.fill();' +
+'    }' +
 '    ctx.fillStyle = ccColor;' +
 '    ctx.beginPath(); ctx.arc(cx, cy, ccRadius, 0, 2 * Math.PI); ctx.fill();' +
 '  }' +
@@ -1115,7 +1129,8 @@ module.exports =
 // this canvas\'s own pixel space (see readHandConfig()\'s own `scale`
 // comment for why that conversion is needed at all).
 'function digitalClockArea(digitalSidesVal, w) {' +
-'  var boxW = 68 * (w / 200);' +
+'  if (IS_ROUND) return { x: 0, w: w };' +
+'  var boxW = 68 * (w / SCREEN_W);' +
 '  if (digitalSidesVal === "right") return { x: 0, w: w - boxW };' +
 '  if (digitalSidesVal === "left") return { x: boxW, w: w - boxW };' +
 '  return { x: 0, w: w };' +
@@ -1137,9 +1152,38 @@ module.exports =
 // toward the screen\'s real top edge) instead of down toward it, the
 // same CORNER_ROW_H-sized steps features_recompute_layout()\'s own
 // top_offset branch uses on the watch for this same layout.' +
-'function drawDigitalSideFeatures(ctx, w, h, colors, clockArea, isTop) {' +
+'function drawRoundDigitalFeatures(ctx, w, h, colors, isTop) {' +
+// Mirror of feature_layout.c's round digital block: main complication on the sky side of the clock, two-line
+// left/right edge groups, and the row-3 pair as two lines on the screen edge opposite the clock panel.
 '  var avail = computeSlotAvailability();' +
-'  var scale = w / 200;' +
+'  var s = w / SCREEN_W;' +
+'  var fSel = document.getElementById("cornerFont");' +
+'  var fOpt = fSel.options[fSel.selectedIndex];' +
+'  var fEntry = fontLookupEntry(fSel.value);' +
+'  var fPx = Math.max(7, Math.min(22, Math.round(fEntry.height * s)));' +
+'  var css = canvasFontFor(fOpt.getAttribute("data-preview") || "", fPx, fSel.value);' +
+'  var shift = isTop ? 0 : -8;' +
+'  drawCornerSlot(ctx, "bottomMiddleLine1Content", "bottomMiddleLine1Color", w / 2, (isTop ? 78 : 160) * s, "center", colors, css);' +
+'  var lTwo = hasPreviewContent("middleLeftLine2Content"), rTwo = hasPreviewContent("middleRightLine2Content");' +
+'  if (avail.digitalLeft) {' +
+'    drawCornerSlot(ctx, "middleLeftLine1Content", "middleLeftLine1Color", 14 * s, ((lTwo ? 106 : 118) + shift) * s, "left", colors, css);' +
+'    drawCornerSlot(ctx, "middleLeftLine2Content", "middleLeftLine2Color", 14 * s, (130 + shift) * s, "left", colors, css);' +
+'  }' +
+'  if (avail.digitalRight) {' +
+'    drawCornerSlot(ctx, "middleRightLine1Content", "middleRightLine1Color", w - 14 * s, ((rTwo ? 106 : 118) + shift) * s, "right", colors, css);' +
+'    drawCornerSlot(ctx, "middleRightLine2Content", "middleRightLine2Color", w - 14 * s, (130 + shift) * s, "right", colors, css);' +
+'  }' +
+'  if (avail.digitalBottomRow) {' +
+'    var two = hasPreviewContent("upperMiddleLine2Content");' +
+'    var y1 = isTop ? (two ? 192 : 204) : (two ? 48 : 60), y2 = isTop ? 216 : 72;' +
+'    drawCornerSlot(ctx, "upperMiddleLine1Content", "upperMiddleLine1Color", w / 2, y1 * s, "center", colors, css);' +
+'    drawCornerSlot(ctx, "upperMiddleLine2Content", "upperMiddleLine2Color", w / 2, y2 * s, "center", colors, css);' +
+'  }' +
+'}' +
+'function drawDigitalSideFeatures(ctx, w, h, colors, clockArea, isTop) {' +
+'  if (IS_ROUND) { drawRoundDigitalFeatures(ctx, w, h, colors, !!isTop); return; }' +
+'  var avail = computeSlotAvailability();' +
+'  var scale = w / SCREEN_W;' +
 '  var xInset = 5 * scale;' +
 '  var panelH = 76 * scale;' +
 '  var innerEdgeY = isTop ? panelH : 152 * scale;' +
@@ -1189,8 +1233,8 @@ module.exports =
 '  var fontSel = document.getElementById("clockFont");' +
 '  var opt = fontSel.options[fontSel.selectedIndex];' +
 '  var entry = fontLookupEntry(fontSel.value);' +
-'  var scale = w / 200;' +
-'  var padSides = 10 * scale, padTopBottom = 24 * scale;' +
+'  var scale = w / SCREEN_W;' +
+'  var padSides = (IS_ROUND ? 42 : 10) * scale, padTopBottom = (IS_ROUND ? 42 : 24) * scale;' +
 '  var gridW = w - 2 * padSides, gridH = h - 2 * padTopBottom;' +
 '  var cellW = gridW / 4, cellH = gridH / 4;' +
 '  var fontPx = Math.max(10, Math.round(entry.sizePx * scale));' +
@@ -1225,6 +1269,11 @@ module.exports =
 '  var txt = (hh < 10 ? "0" : "") + hh + ":" + (mm < 10 ? "0" : "") + mm;' +
 '  if (showSeconds) { var ss = now.getSeconds(); txt += ":" + (ss < 10 ? "0" : "") + ss; }' +
 '  var clockY = panelTop + (panelBottom - panelTop) * (isTop ? 0.58 : 0.42);' +
+// Round digital layouts: clock at the screen-edge end of the panel with a margin for the circular cut-off.
+'  if (IS_ROUND && clockArea) {' +
+'    var rEntry = fontLookupEntry(document.getElementById("clockFont").value), rs = w / SCREEN_W;' +
+'    clockY = (isTop ? 22 + rEntry.sizePx * 0.55 : SCREEN_H - 24 - rEntry.sizePx * 0.55) * rs;' +
+'  }' +
 // Used to always draw at a flat 26px no matter which clock font was
 // selected -- every font looked the same size here despite genuinely
 // ranging ~17-49px on the actual watch (fontPickerPreviewPx()'s own
@@ -1237,7 +1286,7 @@ module.exports =
 // distinction). Scaled into this canvas\'s own pixel space by the same
 // w/200 ratio every other geometry helper on this page already uses.
 '  var entry = fontLookupEntry(fontSel.value);' +
-'  var fontPx = Math.max(10, Math.round(entry.sizePx * (w / 200)));' +
+'  var fontPx = Math.max(10, Math.round(entry.sizePx * (w / SCREEN_W)));' +
 // A real on-watch rendering of this font, when one exists, takes over
 // the main preview too -- same FONT_PREVIEW_IMAGES asset the font
 // PICKER buttons already use (see fontPreviewInnerHtml()), recolored
@@ -1314,7 +1363,7 @@ module.exports =
 // mode's solid colors.bg rect below) so the gradient shows through
 // behind the clock text, matching the transparent panel this layout
 // actually draws on the watch.
-'    var panelH = Math.round(h * 76 / 228);' +
+'    var panelH = Math.round(h * (IS_ROUND ? 104 : 76) / SCREEN_H);' +
 '    var skyTop = panelH;' +
 '    var skyH = h - panelH;' +
 '    drawSkyLayer(ctx, 0, skyTop, w, skyH, skyMode, phase, false, 0, h);' +
@@ -1337,10 +1386,10 @@ module.exports =
 '    var cornerFontSel = document.getElementById("cornerFont");' +
 '    var cornerOpt = cornerFontSel.options[cornerFontSel.selectedIndex];' +
 '    var cornerEntry = fontLookupEntry(cornerFontSel.value);' +
-'    var cornerScale = w / 200;' +
+'    var cornerScale = w / SCREEN_W;' +
 '    var cornerPx = Math.max(7, Math.min(22, Math.round(cornerEntry.height * cornerScale)));' +
 '    var cornerFontCss = canvasFontFor(cornerOpt.getAttribute("data-preview") || "", cornerPx, cornerFontSel.value);' +
-'    var bigDigitalInset = 42 * (w / 200);' +
+'    var bigDigitalInset = 42 * (w / SCREEN_W);' +
 '    drawCornerSlot(ctx, "upperMiddleLine1Content", "upperMiddleLine1Color", w / 2, bigDigitalInset, "center", colors, cornerFontCss);' +
 '    drawCornerSlot(ctx, "bottomMiddleLine1Content", "bottomMiddleLine1Color", w / 2, h - bigDigitalInset, "center", colors, cornerFontCss);' +
 '    drawDigitalPreview(ctx, colors, now, false, w, 0, h, null, false);' +
@@ -1354,20 +1403,23 @@ module.exports =
 '    var gridCornerFontSel = document.getElementById("cornerFont");' +
 '    var gridCornerOpt = gridCornerFontSel.options[gridCornerFontSel.selectedIndex];' +
 '    var gridCornerEntry = fontLookupEntry(gridCornerFontSel.value);' +
-'    var gridCornerScale = w / 200;' +
+'    var gridCornerScale = w / SCREEN_W;' +
 '    var gridCornerPx = Math.max(7, Math.min(22, Math.round(gridCornerEntry.height * gridCornerScale)));' +
 '    var gridCornerFontCss = canvasFontFor(gridCornerOpt.getAttribute("data-preview") || "", gridCornerPx, gridCornerFontSel.value);' +
-'    var gridInset = 18 * (w / 200);' +
+'    var gridInset = 18 * (w / SCREEN_W);' +
 '    drawCornerSlot(ctx, "upperMiddleLine1Content", "upperMiddleLine1Color", w / 2, gridInset, "center", colors, gridCornerFontCss);' +
 '    drawCornerSlot(ctx, "bottomMiddleLine1Content", "bottomMiddleLine1Color", w / 2, h - gridInset, "center", colors, gridCornerFontCss);' +
 '    drawGridPreview(ctx, colors, now, w, h);' +
 '  } else {' +
-'    var skyH = Math.round(h * 152 / 228);' +
+'    var skyH = h - Math.round(h * (IS_ROUND ? 104 : 76) / SCREEN_H);' +
 '    drawSkyLayer(ctx, 0, 0, w, skyH, skyMode, phase);' +
 '    drawCelestialPreview(ctx, 0, 0, w, skyH, skyMode, phase, colors, now);' +
 '    drawCornersAndEdges(ctx, w, h, colors, skyH);' +
 '    ctx.fillStyle = colors.bg;' +
-'    ctx.fillRect(0, skyH, w, h - skyH);' +
+'    if (IS_ROUND) {' + // the bar's top edge is an arc, like the limb of a planet (DIGITAL_BAR_CURVE 14, R 611 on the watch)
+'      var barS = w / SCREEN_W;' +
+'      ctx.beginPath(); ctx.arc(w / 2, skyH - 14 * barS + 611 * barS, 611 * barS, 0, 2 * Math.PI); ctx.fill();' +
+'    } else ctx.fillRect(0, skyH, w, h - skyH);' +
 '    var digitalSidesVal = document.getElementById("digitalSides").value;' +
 '    var clockArea = digitalClockArea(digitalSidesVal, w);' +
 '    drawDigitalSideFeatures(ctx, w, h, colors, clockArea);' +

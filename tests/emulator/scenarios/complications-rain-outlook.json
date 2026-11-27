@@ -1,0 +1,29 @@
+{
+  "name": "complications-rain-outlook",
+  "group": "complications",
+  "description": "Rain outlook, forecast condition icons, wind direction and pressure trend icons, calories, in a rainy forecast.",
+  "exampleStyle": 1,
+  "dataset": "rain",
+  "preset": {
+    "cornerTL": "242",
+    "cornerTR": "87",
+    "cornerBL": "34",
+    "cornerBR": "35",
+    "upperMiddleLine1Content": "243",
+    "upperMiddleLine2Content": "89",
+    "bottomMiddleLine1Content": "110",
+    "bottomMiddleLine2Content": "0"
+  },
+  "platformOverrides": {
+    "gabbro": {
+      "preset": {
+        "upperMiddleLine1Content": "242",
+        "upperMiddleLine2Content": "87",
+        "bottomMiddleLine1Content": "34",
+        "bottomMiddleLine2Content": "35",
+        "middleLeftLine1Content": "243",
+        "middleRightLine1Content": "89"
+      }
+    }
+  }
+}

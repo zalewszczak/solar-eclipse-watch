@@ -1,7 +1,7 @@
 {
   "name": "pebble-eclipse-watch",
   "author": "zalew",
-  "version": "1.4.2",
+  "version": "1.5.0",
   "keywords": [
     "pebble-app",
     "watchface",
@@ -33,7 +33,8 @@
     "sdkVersion": "3",
     "enableMultiJS": true,
     "targetPlatforms": [
-      "emery"
+      "emery",
+      "gabbro"
     ],
     "watchapp": {
       "watchface": true
@@ -45,9 +46,23 @@
       "health"
     ],
     "usesPermissions": [
-      "Location",
+      {
+        "name": "Location",
+        "reason": "To find your position for sunrise and sunset, the sky, eclipse times and local weather"
+      },
+      {
+        "name": "Calendar",
+        "reason": "To show your upcoming events in complications",
+        "required": false
+      },
+      {
+        "name": "ReadMusic",
+        "reason": "To show the playing track and its progress in complications",
+        "required": false
+      },
       {
         "name": "Internet",
+        "reason": "To fetch weather, air quality, aurora, ISS and flight data, geocode place names, load fonts for the settings page and show the donate button",
         "parameters": {
           "domains": [
             "api.open-meteo.com",
@@ -90,24 +105,9 @@
       "WEATHER_SOURCES",
       "WEATHER_CONDITION",
       "WEATHER_ICON_STYLE",
-      "WEATHER_TEMP_C",
-      "WEATHER_TEMP_HIGH_C",
-      "WEATHER_TEMP_LOW_C",
-      "UV_INDEX_X10",
-      "RAIN_CHANCE_PCT",
-      "HUMIDITY_PCT",
-      "WIND_SPEED_KMH",
-      "WIND_DIR_DEG",
-      "DEW_POINT_C",
-      "PRESSURE_HPA",
-      "AQI_US",
-      "AQI_EU",
-      "AQI_UNIT",
-      "ALTITUDE_M",
       "AURORA_KP_X10",
       "AURORA_VISIBILITY_PCT",
       "AURORA_ERROR_CODE",
-      "ALTITUDE_UNIT",
       "ISS_ALT",
       "ISS_AZ",
       "ISS_COMPUTED_AT",
@@ -150,7 +150,6 @@
       "MARKER_RINGS",
       "COLORS",
       "BATTERY_SAVER_PHASE",
-      "UV_INDEX_CURRENT_X10",
       "HOURLY_VIBE_START_MIN",
       "HOURLY_VIBE_END_MIN",
       "REQUEST_FLIGHTS",
@@ -159,33 +158,7 @@
       "OVERHEAD_OBJECTS_COMPUTED_AT",
       "NEXT_STYLE_CHECK",
       "REQUEST_SCHEDULED_STYLE",
-      "LOCATION_NAME",
-      "PLUGIN_TEXTS",
       "EDGE_LINE_COLOR_MODE",
-      "CURRENT_TEMP_DISPLAY",
-      "TEMP_HIGH_DISPLAY",
-      "TEMP_LOW_DISPLAY",
-      "FEELS_LIKE_DISPLAY",
-      "UV_DAILY_DISPLAY",
-      "UV_CURRENT_DISPLAY",
-      "RAIN_CHANCE_DISPLAY",
-      "HUMIDITY_DISPLAY",
-      "WIND_SPEED_DISPLAY",
-      "CLOUD_COVER_DISPLAY",
-      "VIS_SCORE_DISPLAY",
-      "ALTITUDE_DISPLAY",
-      "ALTITUDE_COLOR",
-      "DEW_POINT_DISPLAY",
-      "PRESSURE_DISPLAY",
-      "PRESSURE_COLOR",
-      "AQI_DISPLAY",
-      "AQI_COLOR",
-      "MOON_PHASE_DISPLAY",
-      "SATURN_RINGS_DISPLAY",
-      "METEOR_DISPLAY",
-      "METEOR_COLOR",
-      "AURORA_KP_DISPLAY",
-      "AURORA_KP_COLOR",
       "WEATHER_ICON_CATEGORY",
       "CORNER_PRIMITIVE_IDS",
       "CORNER_PRIMITIVE_AUX",
@@ -193,443 +166,441 @@
       "EDGE_LINE_PRIMITIVE_AUX",
       "WEATHER_ICON_COLOR",
       "SETTINGS_U8_BLOB",
-      "WEATHER_CLOUD_U8_BLOB",
-      "WEATHER_MAIN_U8_BLOB",
-      "FORECAST",
-      "FORECAST_TEMP_DISPLAYS"
+      "PHONE_SLOTS",
+      "MEDIA_INFO"
     ],
     "resources": {
       "media": [
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_0_0",
-        "file": "images/talldigits/AmaticSCRegular/0.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_0_1",
-        "file": "images/talldigits/AmaticSCRegular/1.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_0_2",
-        "file": "images/talldigits/AmaticSCRegular/2.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_0_3",
-        "file": "images/talldigits/AmaticSCRegular/3.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_0_4",
-        "file": "images/talldigits/AmaticSCRegular/4.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_0_5",
-        "file": "images/talldigits/AmaticSCRegular/5.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_0_6",
-        "file": "images/talldigits/AmaticSCRegular/6.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_0_7",
-        "file": "images/talldigits/AmaticSCRegular/7.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_0_8",
-        "file": "images/talldigits/AmaticSCRegular/8.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_0_9",
-        "file": "images/talldigits/AmaticSCRegular/9.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_0_10",
-        "file": "images/talldigits/AmaticSCRegular/10.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_1_0",
-        "file": "images/talldigits/DorsaRegular/0.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_1_1",
-        "file": "images/talldigits/DorsaRegular/1.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_1_2",
-        "file": "images/talldigits/DorsaRegular/2.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_1_3",
-        "file": "images/talldigits/DorsaRegular/3.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_1_4",
-        "file": "images/talldigits/DorsaRegular/4.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_1_5",
-        "file": "images/talldigits/DorsaRegular/5.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_1_6",
-        "file": "images/talldigits/DorsaRegular/6.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_1_7",
-        "file": "images/talldigits/DorsaRegular/7.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_1_8",
-        "file": "images/talldigits/DorsaRegular/8.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_1_9",
-        "file": "images/talldigits/DorsaRegular/9.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_1_10",
-        "file": "images/talldigits/DorsaRegular/10.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_2_0",
-        "file": "images/talldigits/ImbueLight/0.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_2_1",
-        "file": "images/talldigits/ImbueLight/1.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_2_2",
-        "file": "images/talldigits/ImbueLight/2.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_2_3",
-        "file": "images/talldigits/ImbueLight/3.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_2_4",
-        "file": "images/talldigits/ImbueLight/4.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_2_5",
-        "file": "images/talldigits/ImbueLight/5.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_2_6",
-        "file": "images/talldigits/ImbueLight/6.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_2_7",
-        "file": "images/talldigits/ImbueLight/7.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_2_8",
-        "file": "images/talldigits/ImbueLight/8.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_2_9",
-        "file": "images/talldigits/ImbueLight/9.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_2_10",
-        "file": "images/talldigits/ImbueLight/10.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_3_0",
-        "file": "images/talldigits/PPRightGothicTallFine/0.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_3_1",
-        "file": "images/talldigits/PPRightGothicTallFine/1.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_3_2",
-        "file": "images/talldigits/PPRightGothicTallFine/2.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_3_3",
-        "file": "images/talldigits/PPRightGothicTallFine/3.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_3_4",
-        "file": "images/talldigits/PPRightGothicTallFine/4.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_3_5",
-        "file": "images/talldigits/PPRightGothicTallFine/5.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_3_6",
-        "file": "images/talldigits/PPRightGothicTallFine/6.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_3_7",
-        "file": "images/talldigits/PPRightGothicTallFine/7.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_3_8",
-        "file": "images/talldigits/PPRightGothicTallFine/8.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_3_9",
-        "file": "images/talldigits/PPRightGothicTallFine/9.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_3_10",
-        "file": "images/talldigits/PPRightGothicTallFine/10.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_4_0",
-        "file": "images/talldigits/BarlowCondensed/0.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_4_1",
-        "file": "images/talldigits/BarlowCondensed/1.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_4_2",
-        "file": "images/talldigits/BarlowCondensed/2.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_4_3",
-        "file": "images/talldigits/BarlowCondensed/3.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_4_4",
-        "file": "images/talldigits/BarlowCondensed/4.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_4_5",
-        "file": "images/talldigits/BarlowCondensed/5.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_4_6",
-        "file": "images/talldigits/BarlowCondensed/6.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_4_7",
-        "file": "images/talldigits/BarlowCondensed/7.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_4_8",
-        "file": "images/talldigits/BarlowCondensed/8.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_4_9",
-        "file": "images/talldigits/BarlowCondensed/9.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_4_10",
-        "file": "images/talldigits/BarlowCondensed/10.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_5_0",
-        "file": "images/talldigits/TallBoyCaps/0.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_5_1",
-        "file": "images/talldigits/TallBoyCaps/1.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_5_2",
-        "file": "images/talldigits/TallBoyCaps/2.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_5_3",
-        "file": "images/talldigits/TallBoyCaps/3.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_5_4",
-        "file": "images/talldigits/TallBoyCaps/4.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_5_5",
-        "file": "images/talldigits/TallBoyCaps/5.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_5_6",
-        "file": "images/talldigits/TallBoyCaps/6.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_5_7",
-        "file": "images/talldigits/TallBoyCaps/7.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_5_8",
-        "file": "images/talldigits/TallBoyCaps/8.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_5_9",
-        "file": "images/talldigits/TallBoyCaps/9.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_5_10",
-        "file": "images/talldigits/TallBoyCaps/10.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_6_0",
-        "file": "images/talldigits/SixCaps/0.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_6_1",
-        "file": "images/talldigits/SixCaps/1.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_6_2",
-        "file": "images/talldigits/SixCaps/2.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_6_3",
-        "file": "images/talldigits/SixCaps/3.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_6_4",
-        "file": "images/talldigits/SixCaps/4.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_6_5",
-        "file": "images/talldigits/SixCaps/5.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_6_6",
-        "file": "images/talldigits/SixCaps/6.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_6_7",
-        "file": "images/talldigits/SixCaps/7.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_6_8",
-        "file": "images/talldigits/SixCaps/8.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_6_9",
-        "file": "images/talldigits/SixCaps/9.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "IMAGE_TALLDIGITS_6_10",
-        "file": "images/talldigits/SixCaps/10.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "ICON_FORECAST_0",
-        "file": "images/forecast_0.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "ICON_FORECAST_1",
-        "file": "images/forecast_1.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "ICON_FORECAST_2",
-        "file": "images/forecast_2.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "ICON_FORECAST_3",
-        "file": "images/forecast_3.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "ICON_FORECAST_4",
-        "file": "images/forecast_4.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "ICON_FORECAST_5",
-        "file": "images/forecast_5.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "ICON_FORECAST_6",
-        "file": "images/forecast_6.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "ICON_FORECAST_7",
-        "file": "images/forecast_7.png"
-      },
-      {
-        "type": "bitmap",
-        "name": "ICON_FORECAST_8",
-        "file": "images/forecast_8.png"
-      },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_0_0",
+          "file": "images/talldigits/AmaticSCRegular/0.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_0_1",
+          "file": "images/talldigits/AmaticSCRegular/1.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_0_2",
+          "file": "images/talldigits/AmaticSCRegular/2.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_0_3",
+          "file": "images/talldigits/AmaticSCRegular/3.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_0_4",
+          "file": "images/talldigits/AmaticSCRegular/4.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_0_5",
+          "file": "images/talldigits/AmaticSCRegular/5.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_0_6",
+          "file": "images/talldigits/AmaticSCRegular/6.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_0_7",
+          "file": "images/talldigits/AmaticSCRegular/7.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_0_8",
+          "file": "images/talldigits/AmaticSCRegular/8.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_0_9",
+          "file": "images/talldigits/AmaticSCRegular/9.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_0_10",
+          "file": "images/talldigits/AmaticSCRegular/10.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_1_0",
+          "file": "images/talldigits/DorsaRegular/0.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_1_1",
+          "file": "images/talldigits/DorsaRegular/1.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_1_2",
+          "file": "images/talldigits/DorsaRegular/2.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_1_3",
+          "file": "images/talldigits/DorsaRegular/3.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_1_4",
+          "file": "images/talldigits/DorsaRegular/4.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_1_5",
+          "file": "images/talldigits/DorsaRegular/5.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_1_6",
+          "file": "images/talldigits/DorsaRegular/6.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_1_7",
+          "file": "images/talldigits/DorsaRegular/7.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_1_8",
+          "file": "images/talldigits/DorsaRegular/8.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_1_9",
+          "file": "images/talldigits/DorsaRegular/9.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_1_10",
+          "file": "images/talldigits/DorsaRegular/10.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_2_0",
+          "file": "images/talldigits/ImbueLight/0.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_2_1",
+          "file": "images/talldigits/ImbueLight/1.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_2_2",
+          "file": "images/talldigits/ImbueLight/2.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_2_3",
+          "file": "images/talldigits/ImbueLight/3.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_2_4",
+          "file": "images/talldigits/ImbueLight/4.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_2_5",
+          "file": "images/talldigits/ImbueLight/5.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_2_6",
+          "file": "images/talldigits/ImbueLight/6.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_2_7",
+          "file": "images/talldigits/ImbueLight/7.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_2_8",
+          "file": "images/talldigits/ImbueLight/8.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_2_9",
+          "file": "images/talldigits/ImbueLight/9.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_2_10",
+          "file": "images/talldigits/ImbueLight/10.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_3_0",
+          "file": "images/talldigits/PPRightGothicTallFine/0.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_3_1",
+          "file": "images/talldigits/PPRightGothicTallFine/1.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_3_2",
+          "file": "images/talldigits/PPRightGothicTallFine/2.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_3_3",
+          "file": "images/talldigits/PPRightGothicTallFine/3.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_3_4",
+          "file": "images/talldigits/PPRightGothicTallFine/4.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_3_5",
+          "file": "images/talldigits/PPRightGothicTallFine/5.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_3_6",
+          "file": "images/talldigits/PPRightGothicTallFine/6.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_3_7",
+          "file": "images/talldigits/PPRightGothicTallFine/7.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_3_8",
+          "file": "images/talldigits/PPRightGothicTallFine/8.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_3_9",
+          "file": "images/talldigits/PPRightGothicTallFine/9.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_3_10",
+          "file": "images/talldigits/PPRightGothicTallFine/10.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_4_0",
+          "file": "images/talldigits/BarlowCondensed/0.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_4_1",
+          "file": "images/talldigits/BarlowCondensed/1.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_4_2",
+          "file": "images/talldigits/BarlowCondensed/2.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_4_3",
+          "file": "images/talldigits/BarlowCondensed/3.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_4_4",
+          "file": "images/talldigits/BarlowCondensed/4.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_4_5",
+          "file": "images/talldigits/BarlowCondensed/5.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_4_6",
+          "file": "images/talldigits/BarlowCondensed/6.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_4_7",
+          "file": "images/talldigits/BarlowCondensed/7.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_4_8",
+          "file": "images/talldigits/BarlowCondensed/8.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_4_9",
+          "file": "images/talldigits/BarlowCondensed/9.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_4_10",
+          "file": "images/talldigits/BarlowCondensed/10.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_5_0",
+          "file": "images/talldigits/TallBoyCaps/0.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_5_1",
+          "file": "images/talldigits/TallBoyCaps/1.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_5_2",
+          "file": "images/talldigits/TallBoyCaps/2.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_5_3",
+          "file": "images/talldigits/TallBoyCaps/3.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_5_4",
+          "file": "images/talldigits/TallBoyCaps/4.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_5_5",
+          "file": "images/talldigits/TallBoyCaps/5.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_5_6",
+          "file": "images/talldigits/TallBoyCaps/6.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_5_7",
+          "file": "images/talldigits/TallBoyCaps/7.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_5_8",
+          "file": "images/talldigits/TallBoyCaps/8.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_5_9",
+          "file": "images/talldigits/TallBoyCaps/9.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_5_10",
+          "file": "images/talldigits/TallBoyCaps/10.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_6_0",
+          "file": "images/talldigits/SixCaps/0.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_6_1",
+          "file": "images/talldigits/SixCaps/1.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_6_2",
+          "file": "images/talldigits/SixCaps/2.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_6_3",
+          "file": "images/talldigits/SixCaps/3.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_6_4",
+          "file": "images/talldigits/SixCaps/4.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_6_5",
+          "file": "images/talldigits/SixCaps/5.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_6_6",
+          "file": "images/talldigits/SixCaps/6.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_6_7",
+          "file": "images/talldigits/SixCaps/7.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_6_8",
+          "file": "images/talldigits/SixCaps/8.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_6_9",
+          "file": "images/talldigits/SixCaps/9.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TALLDIGITS_6_10",
+          "file": "images/talldigits/SixCaps/10.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "ICON_FORECAST_0",
+          "file": "images/forecast_0.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "ICON_FORECAST_1",
+          "file": "images/forecast_1.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "ICON_FORECAST_2",
+          "file": "images/forecast_2.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "ICON_FORECAST_3",
+          "file": "images/forecast_3.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "ICON_FORECAST_4",
+          "file": "images/forecast_4.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "ICON_FORECAST_5",
+          "file": "images/forecast_5.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "ICON_FORECAST_6",
+          "file": "images/forecast_6.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "ICON_FORECAST_7",
+          "file": "images/forecast_7.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "ICON_FORECAST_8",
+          "file": "images/forecast_8.png"
+        },
         {
           "type": "font",
           "name": "DIGITALDREAM_FONT_12",
@@ -896,27 +867,82 @@
         {
           "type": "bitmap",
           "name": "MODERN_BACKGROUND",
-          "file": "images/modern_background.png"
+          "file": "images/modern_background.png",
+          "targetPlatforms": [
+            "emery"
+          ]
+        },
+        {
+          "type": "bitmap",
+          "name": "MODERN_BACKGROUND",
+          "file": "images/round/modern_background.png",
+          "targetPlatforms": [
+            "gabbro"
+          ]
         },
         {
           "type": "bitmap",
           "name": "SHADOW_BACKGROUND",
-          "file": "images/swiss_background.png"
+          "file": "images/swiss_background.png",
+          "targetPlatforms": [
+            "emery"
+          ]
+        },
+        {
+          "type": "bitmap",
+          "name": "SHADOW_BACKGROUND",
+          "file": "images/round/shadow_background.png",
+          "targetPlatforms": [
+            "gabbro"
+          ]
         },
         {
           "type": "bitmap",
           "name": "TALLY_BACKGROUND",
-          "file": "images/tally_background.png"
+          "file": "images/tally_background.png",
+          "targetPlatforms": [
+            "emery"
+          ]
+        },
+        {
+          "type": "bitmap",
+          "name": "TALLY_BACKGROUND",
+          "file": "images/round/tally_background.png",
+          "targetPlatforms": [
+            "gabbro"
+          ]
         },
         {
           "type": "bitmap",
           "name": "BELL_BACKGROUND",
-          "file": "images/bell_background.png"
+          "file": "images/bell_background.png",
+          "targetPlatforms": [
+            "emery"
+          ]
+        },
+        {
+          "type": "bitmap",
+          "name": "BELL_BACKGROUND",
+          "file": "images/round/bell_background.png",
+          "targetPlatforms": [
+            "gabbro"
+          ]
         },
         {
           "type": "bitmap",
           "name": "FANCY_BACKGROUND",
-          "file": "images/brown_background.png"
+          "file": "images/brown_background.png",
+          "targetPlatforms": [
+            "emery"
+          ]
+        },
+        {
+          "type": "bitmap",
+          "name": "FANCY_BACKGROUND",
+          "file": "images/round/fancy_background.png",
+          "targetPlatforms": [
+            "gabbro"
+          ]
         },
         {
           "type": "bitmap",

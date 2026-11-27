@@ -72,7 +72,7 @@ void layout_controller_handle_unobstructed(AnimationProgress progress) {
   if (s_data->bottom_style != 1 &&
       !feature_layout_is_digital_top_layout(s_data->bottom_style) &&
       clock_display_panel_layer()) {
-    int16_t full_top = 152;
+    int16_t full_top = full_bounds.size.h - DIGITAL_PANEL_H;
     int16_t new_top = full_top - obstruction_h;
     if (new_top < 0) new_top = 0;
 
@@ -176,10 +176,11 @@ void layout_controller_apply(void) {
 
     grid_display_create_panel(root, GRect(0, 0, bounds.size.w, bounds.size.h));
   } else {
-    s_canvas_layer = background_layer_create(GRect(0, 0, bounds.size.w, 152));
+    const int16_t bar_top = bounds.size.h - DIGITAL_PANEL_H;
+    s_canvas_layer = background_layer_create(GRect(0, 0, bounds.size.w, bar_top));
     layer_add_child(root, s_canvas_layer);
 
-    clock_display_create_panel(root, GRect(0, 152, bounds.size.w, bounds.size.h - 152));
+    clock_display_create_panel(root, GRect(0, bar_top - DIGITAL_BAR_CURVE, bounds.size.w, DIGITAL_PANEL_H + DIGITAL_BAR_CURVE));
     clock_display_apply_font();
   }
 

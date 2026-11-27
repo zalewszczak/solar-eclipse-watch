@@ -1,0 +1,7 @@
+{
+  "name": "layout-digital-top-snow",
+  "group": "layouts",
+  "description": "Style 8 (digital on top) in snow with negative temperatures.",
+  "exampleStyle": 8,
+  "dataset": "snow"
+}

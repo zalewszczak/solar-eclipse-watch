@@ -1,8 +1,10 @@
 #include <pebble.h>
+#include "../rendering/render_math.h"
 #include "../data/eclipse_status.h"
 #include "./hands_controller.h"
 #include "./hand_layer.h"
 #include "../input/input.h"
+#include "../power/battery_saver.h"
 #include "../rendering/background/background_animation.h"
 #include "../data/eclipse_ui.h"
 #include "../features/feature_controller.h"
@@ -36,7 +38,7 @@ static void hands_controller_update_proc(Layer *layer, GContext *ctx) {
   
   feature_controller_ensure_corner_custom_font(s_data->corner_font);
 
-  int32_t hour_angle = (int32_t)(((int64_t)((t->tm_hour % 12) * 3600 + t->tm_min * 60 + t->tm_sec) * TRIG_MAX_ANGLE) / (12 * 3600));
+  int32_t hour_angle = render_math_muldiv((t->tm_hour % 12) * 3600 + t->tm_min * 60 + t->tm_sec, TRIG_MAX_ANGLE, 12 * 3600);
 
   int32_t min_angle = ((t->tm_min * 60 + t->tm_sec) * TRIG_MAX_ANGLE) / (60 * 60);
 
@@ -57,7 +59,7 @@ static void hands_controller_update_proc(Layer *layer, GContext *ctx) {
     uint16_t smooth_ms;
     time_ms(&smooth_now, &smooth_ms);
     struct tm *smooth_t = localtime(&smooth_now);
-    sec_angle = (int32_t)((((int64_t)smooth_t->tm_sec * 1000 + smooth_ms) * TRIG_MAX_ANGLE) / 60000);
+    sec_angle = render_math_muldiv(smooth_t->tm_sec * 1000 + smooth_ms, TRIG_MAX_ANGLE, 60000);
   } else {
     sec_angle = (t->tm_sec * TRIG_MAX_ANGLE) / 60;
   }
@@ -71,6 +73,9 @@ static void hands_controller_update_proc(Layer *layer, GContext *ctx) {
   HandConfig hour_cfg = s_data->hand_hour;
   HandConfig min_cfg = s_data->hand_minute;
   HandConfig sec_cfg = s_data->hand_second;
+  if (s_data->shake_hands_translucent && input_shake_animation_active()) {
+    hour_cfg.translucent = min_cfg.translucent = sec_cfg.translucent = true;
+  }
 
 
   // Hourly-vibration flash: for the flash's whole duration, one of
@@ -84,13 +89,17 @@ static void hands_controller_update_proc(Layer *layer, GContext *ctx) {
   GColor hour_main = flash_hour ? bg : main_color, hour_bg = flash_hour ? main_color : bg;
   GColor min_main = flash_min ? bg : main_color, min_bg = flash_min ? main_color : bg;
 
-  hand_layer_draw(ctx, center, hour_angle, &hour_cfg, hour_main, accent_color, hour_bg, s_data->shadow_translucent, s_data->shadow_angle_deg, hour_length_scale_1000);
-  hand_layer_draw(ctx, center, min_angle, &min_cfg, min_main, accent_color, min_bg, s_data->shadow_translucent, s_data->shadow_angle_deg, min_length_scale_1000);
-  if (s_data->show_seconds) {
-    hand_layer_draw(ctx, center, sec_angle, &sec_cfg, main_color, accent_color, bg, s_data->shadow_translucent, s_data->shadow_angle_deg, sec_length_scale_1000);
+  // A thick feature outline gives the hands a thicker outline too.
+  const bool thick_outline = s_data->outline_style == 2;
+  hand_layer_draw(ctx, center, hour_angle, &hour_cfg, hour_main, accent_color, hour_bg, s_data->shadow_translucent, s_data->shadow_angle_deg, hour_length_scale_1000, thick_outline);
+  hand_layer_draw(ctx, center, min_angle, &min_cfg, min_main, accent_color, min_bg, s_data->shadow_translucent, s_data->shadow_angle_deg, min_length_scale_1000, thick_outline);
+  // In battery saver sleep there are no second ticks, so the second hand would be stale and could cover complications.
+  if (s_data->show_seconds && battery_saver_phase() == BATTERY_SAVER_AWAKE) {
+    hand_layer_draw(ctx, center, sec_angle, &sec_cfg, main_color, accent_color, bg, s_data->shadow_translucent, s_data->shadow_angle_deg, sec_length_scale_1000, thick_outline);
   }
 
   hand_layer_draw_center_circle(ctx, center, s_data->center_circle_radius, s_data->center_circle_color,
+                                 s_data->center_circle_outline, thick_outline ? 2 : 1,
                                  main_color, accent_color, bg);
 }
 

@@ -1,0 +1,10 @@
+{
+  "name": "sky-round-fisheye-off",
+  "group": "sky",
+  "platforms": ["gabbro"],
+  "description": "Space sky at night on the round screen with the fisheye setting OFF (compare with sky-space-night, where it is on).",
+  "exampleStyle": 3,
+  "preset": { "skyMode": "2" },
+  "settings": { "CONFIG_SHOW_MAJOR_STARS": "true", "CONFIG_FISHEYE_SKY": "false" },
+  "clock": { "time": "22:40:00" }
+}

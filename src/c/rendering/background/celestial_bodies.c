@@ -1,3 +1,4 @@
+#include "../render_math.h"
 #include "./celestial_bodies.h"
 #include "./celestial_layer.h"
 #include "./celestial_ephemeris.h"
@@ -43,8 +44,9 @@ GColor celestial_bodies_planet_color(PlanetId p) {
 
 static int32_t planet_seek_ease_out_1000(int32_t t) {
   int32_t inv = 1000 - t;
-  int64_t inv3 = ((int64_t)inv * inv * inv) / 1000000;
-  int32_t result = 1000 - (int32_t)inv3;
+  if (inv < 0) inv = 0; else if (inv > 1000) inv = 1000; // keeps inv^3 inside 32 bits
+  int32_t inv3 = (inv * inv * inv) / 1000000;
+  int32_t result = 1000 - inv3;
   return result > 1000 ? 1000 : result;
 }
 
@@ -130,7 +132,7 @@ static void draw_planet_seek_body(GContext *ctx, GRect bounds, const char *name,
                                   bool is_saturn, uint8_t saturn_ring_open_pct) {
   int32_t offset_decideg = planet_seek_az_offset_decideg(az_decideg, heading_deg);
 // Deliberately NOT gated on a raw (pre-blend) "is this within the
-  int32_t compass_x = bounds.origin.x + bounds.size.w / 2 + (int32_t)((int64_t)offset_decideg * bounds.size.w / 900);
+  int32_t compass_x = bounds.origin.x + bounds.size.w / 2 + render_math_muldiv(offset_decideg, bounds.size.w, 900);
   int16_t blended_x = (int16_t)(normal_center.x + (((int32_t)compass_x - normal_center.x) * blend_t_1000) / 1000);
   GPoint pos = GPoint(blended_x, normal_center.y);
   if (pos.x >= bounds.origin.x - radius && pos.x <= bounds.origin.x + bounds.size.w + radius) {

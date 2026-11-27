@@ -16,6 +16,7 @@
 var astro = require('./astro');
 var weather = require('./weather/weather');
 var weatherSource = require('./weather/weather-source');
+var permissions = require('./settings/permissions');
 var primitiveIds = require('./config/primitive-ids-generated');
 var geocode = require('./geocode');
 var iss = require('./iss');
@@ -29,6 +30,7 @@ var sendEclipseData = messageEncoder.sendEclipseData;
 var sendNoEclipseToday = messageEncoder.sendNoEclipseToday;
 
 var refreshTimer = null;
+var locationTimer = null;
 // Battery saver: last BATTERY_SAVER_PHASE the watch has reported (0=awake,
 // 1=sleep, 2=deep sleep -- see shake_anim_mode's neighboring comment block
 // in eclipse_data.h/pebble-eclipse-watch.c for the full state machine on
@@ -147,6 +149,7 @@ function getLocation(cb) {
 
   navigator.geolocation.getCurrentPosition(
     function (pos) {
+      permissions.mark('location', false);
       // altitude is meters above the WGS84 ellipsoid when the device
       // can supply it (GPS fix with altitude support) -- null on many
       // phones/emulators, in which case we just skip the horizon-dip
@@ -155,6 +158,7 @@ function getLocation(cb) {
     },
     function (err) {
       var reason = 'unknown (' + err.code + ')';
+      permissions.mark('location', err.code === 1);
       if (err.code === 1) reason = 'permission denied -- check the location permission for this app on your phone';
       else if (err.code === 2) reason = 'position unavailable -- no GPS/network fix';
       else if (err.code === 3) reason = 'timed out waiting for a GPS fix';
@@ -204,17 +208,35 @@ function markRefreshDone(lat, lon) {
 // numbers before either shouldSkipRefresh() or markRefreshDone() ever
 // see them, so there's nothing location-source-specific for this
 // distance check to get wrong or needs to special-case.
+function updateIntervalMins() {
+  var mins = parseInt(getSetting('CONFIG_UPDATE_MINS', '60'), 10);
+  if (isNaN(mins) || mins < 5) mins = 60;
+  return Math.min(mins, 180);
+}
+
+function locationTriggerKm() {
+  var km = parseInt(getSetting('CONFIG_LOC_TRIGGER_KM', '10'), 10);
+  if (isNaN(km) || km < 10) km = 10;
+  return Math.min(km, 200);
+}
+
+// Moving far enough triggers a refresh before the interval is up. With "Refresh early when my location changes"
+// off this is left to the interval alone, except for a manually set location: changing it is a deliberate act.
+function locationTriggerActive() {
+  var autoLoc = getSetting('CONFIG_AUTO_LOC', 'true') !== 'false';
+  return !autoLoc || getSetting('CONFIG_LOC_TRIGGER_ENABLED', 'true') !== 'false';
+}
+
 function shouldSkipRefresh(lat, lon) {
   var lastTs = parseInt(getSetting('CACHE_LAST_FETCH_TS', '0'), 10);
   var lastLat = parseFloat(getSetting('CACHE_LAST_FETCH_LAT', ''));
   var lastLon = parseFloat(getSetting('CACHE_LAST_FETCH_LON', ''));
   if (!lastTs || isNaN(lastLat) || isNaN(lastLon)) return false;
 
-  var mins = parseInt(getSetting('CONFIG_UPDATE_MINS', '20'), 10);
-  if (isNaN(mins) || mins < 5) mins = 20;
-  if (Date.now() - lastTs >= mins * 60000) return false;
+  if (Date.now() - lastTs >= updateIntervalMins() * 60000) return false;
+  if (!locationTriggerActive()) return true;
 
-  return haversineKm(lat, lon, lastLat, lastLon) < 10;
+  return haversineKm(lat, lon, lastLat, lastLon) < locationTriggerKm();
 }
 
 // Called instead of a real refetch when refreshAndSend() was given
@@ -405,14 +427,14 @@ function refreshAndSend(force, resendOnSkip) {
 
     if (!force && shouldSkipRefresh(lat, lon)) {
       if (!resendOnSkip) {
-        console.log('eclipse-watch: fetched recently and location unchanged (<10km) - nothing to do');
+        console.log('eclipse-watch: fetched recently and location unchanged (not far enough) - nothing to do');
         return;
       }
       if (resendLastFullData()) {
-        console.log('eclipse-watch: fetched recently and location unchanged (<10km) - resent last known data to the watch instead of refetching');
+        console.log('eclipse-watch: fetched recently and location unchanged (not far enough) - resent last known data to the watch instead of refetching');
         return;
       }
-      console.log('eclipse-watch: fetched recently and location unchanged (<10km), but nothing cached to resend - fetching after all');
+      console.log('eclipse-watch: fetched recently and location unchanged (not far enough), but nothing cached to resend - fetching after all');
     }
 
     var now = getEffectiveNow();
@@ -498,7 +520,8 @@ function refreshAndSend(force, resendOnSkip) {
                   auroraKpX10: (typeof aurora.kp === 'number') ? Math.round(aurora.kp * 10) : null,
                   auroraVisibilityPct: (typeof aurora.visibilityPct === 'number') ? aurora.visibilityPct : null,
                   auroraErrorCode: auroraErrorCode,
-                  forecastTempC: extras.forecastTempC, forecastCondition: extras.forecastCondition
+                  forecastTempC: extras.forecastTempC, forecastCondition: extras.forecastCondition,
+                  forecastCloud: extras.forecastCloud, forecastRainPct: extras.forecastRainPct, rainHourly: extras.rainHourly
                 };
                 if (result.hasEclipse) {
                   sendEclipseData(result, sky, cloudGrid, headlineCloud, headlineSources, locationName, moonPhase, riseSet, extras.condition, extras.tempC, meteorShower, extras.cloudAltitudePct, extras.tempHighC, extras.tempLowC, issPos, extras.uvIndexMax, extras.uvIndexCurrent, extras.rainChancePct, extras.humidityPct, extras.windSpeedKmh, extras.currentCloudPct, sunRiseTomorrow, extraWeather, stars, !gridErr, weatherCls.code, issErrorCode);
@@ -517,17 +540,45 @@ function refreshAndSend(force, resendOnSkip) {
 
 function scheduleRefresh() {
   if (refreshTimer) clearInterval(refreshTimer);
-  var mins = parseInt(getSetting('CONFIG_UPDATE_MINS', '20'), 10);
-  if (isNaN(mins) || mins < 5) mins = 20;
+  var mins = updateIntervalMins();
   refreshTimer = setInterval(function () {
-    // Battery saver: the watch has told us (BATTERY_SAVER_PHASE) it's
-    // gone 2h+ without a shake -- hold off on this normal cadence
-    // entirely and let startBatterySaverHourlyCheck() below handle
-    // refreshing, at most once per full hour, instead.
     if (lastBatterySaverPhase !== 0) return;
     refreshAndSend(false, false);
   }, mins * 60000);
+  scheduleLocationCheck();
 }
+
+// Periodic "did the user travel far?" check (automatic location + the trigger switched on). It only looks at
+// the position; the refresh itself goes through refreshAndSend, which applies the distance rule again.
+function checkLocationChange() {
+  if (lastBatterySaverPhase !== 0) return;
+  if (getSetting('CONFIG_AUTO_LOC', 'true') === 'false' || getSetting('CONFIG_LOC_TRIGGER_ENABLED', 'true') === 'false') return;
+  var lastLat = parseFloat(getSetting('CACHE_LAST_FETCH_LAT', ''));
+  var lastLon = parseFloat(getSetting('CACHE_LAST_FETCH_LON', ''));
+  if (isNaN(lastLat) || isNaN(lastLon) || !navigator.geolocation) return;
+  navigator.geolocation.getCurrentPosition(
+    function (pos) {
+      permissions.mark('location', false);
+      var km = haversineKm(pos.coords.latitude, pos.coords.longitude, lastLat, lastLon);
+      if (km >= locationTriggerKm()) {
+        console.log('eclipse-watch: moved ' + Math.round(km) + ' km since the last refresh - refreshing');
+        refreshAndSend(false, false);
+      }
+    },
+    function (err) { if (err && err.code === 1) permissions.mark('location', true); },
+    { timeout: 15000, maximumAge: 120000, enableHighAccuracy: false }
+  );
+}
+
+function scheduleLocationCheck() {
+  if (locationTimer) clearInterval(locationTimer);
+  locationTimer = null;
+  if (getSetting('CONFIG_AUTO_LOC', 'true') === 'false' || getSetting('CONFIG_LOC_TRIGGER_ENABLED', 'true') === 'false') return;
+  var mins = parseInt(getSetting('CONFIG_LOC_CHECK_MINS', '15'), 10);
+  if (isNaN(mins) || mins < 5) mins = 15;
+  locationTimer = setInterval(checkLocationChange, Math.min(mins, 120) * 60000);
+}
+
 
 // Battery saver's "till full hour" cadence while the watch reports
 // sleep/deep sleep -- runs alongside scheduleRefresh()'s own timer

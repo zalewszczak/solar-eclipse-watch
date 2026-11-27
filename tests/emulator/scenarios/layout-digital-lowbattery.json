@@ -1,0 +1,14 @@
+{
+  "name": "layout-digital-lowbattery",
+  "group": "layouts",
+  "description": "Style 4 (digital) with 8% battery, Bluetooth lost and the 12 hour clock.",
+  "exampleStyle": 4,
+  "battery": {
+    "percent": 8
+  },
+  "bluetooth": false,
+  "clock": {
+    "time": "07:05:00",
+    "format": "12h"
+  }
+}

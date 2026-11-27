@@ -1,0 +1,10 @@
+{
+  "name": "eclipse-partial-analog",
+  "group": "eclipse",
+  "description": "Style 1 during the partial solar eclipse of 12 Aug 2026 in Vienna (93%, maximum 20:16): the eclipse view in the sky, with its countdown complications.",
+  "exampleStyle": 1,
+  "clock": {
+    "date": "2026-08-12",
+    "time": "19:50:00"
+  }
+}

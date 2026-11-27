@@ -132,7 +132,7 @@ function sidesWithSecondsTier(fontEntry) {
 function secondsAvailableForDigital(fontEntry, digitalSidesVal) {
   var tier = sidesWithSecondsTier(fontEntry);
   if (tier === -1) return false;
-  if (tier === 2) return true;
+  if (tier === 2 || require('../platform').round) return true; // round: side groups are on the screen edges
   if (tier === 1) return !digitalSidesVal || digitalSidesVal !== 'both';
   return !digitalSidesVal || digitalSidesVal === 'none';
 }
@@ -148,8 +148,8 @@ function secondsAvailableForDigital(fontEntry, digitalSidesVal) {
 function secondsUnavailableReason(fontEntry) {
   var tier = sidesWithSecondsTier(fontEntry);
   if (tier === -1) return 'This font doesn\'t support showing seconds at all.';
-  if (tier === 1) return 'This font requires 1 or fewer side features enabled to show seconds.';
-  return 'This font requires no side features enabled to show seconds.';
+  if (tier === 1) return 'This font requires 1 or fewer side complications enabled to show seconds.';
+  return 'This font requires no side complications enabled to show seconds.';
 }
 
 // Full help text for the Side features section's own "?" panel --
@@ -166,10 +166,10 @@ function digitalSidesHelpText(sidesAllowedVal, secondsTier) {
     ? 'This font only has room for one side column at a time -- pick left OR right, not both.'
     : 'Adds up to 3 short info lines down each side of the digital clock, on the clock\'s own panel -- pick their content on the diagram above. Only offered for narrower clock fonts (this one qualifies); picking both sides assumes the font is already narrow enough to share the panel with them without shrinking the clock any further.';
   if (secondsTier === 0) {
-    return base + ' Turning on a side feature will also turn off Show seconds for this font.';
+    return base + ' Turning on a side complication will also turn off Show seconds for this font.';
   }
   if (secondsTier === 1) {
-    return base + ' Turning on both side features at once will also turn off Show seconds for this font -- one side keeps it available.';
+    return base + ' Turning on both side complications at once will also turn off Show seconds for this font -- one side keeps it available.';
   }
   return base;
 }

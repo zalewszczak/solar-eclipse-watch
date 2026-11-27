@@ -1,0 +1,30 @@
+// changelog.js -- release notes shown by the "NEW!" button in the settings page.
+//
+// Newest version FIRST. When you bump "version" in package.json, add a new entry on top here (keep its version
+// identical to package.json -- tests/pkjs/changelog.test.js checks that) and add short bullets while you work.
+// Keep every bullet to a few words. The version at index 0 is what the NEW! button pulses for.
+module.exports = [
+  { version: '1.5.0', items: [
+    'Round watch (Pebble Round 2) support',
+    'Round: layouts fit the circle, curved digital bar',
+    'Round: fisheye sky option',
+    'Separate settings per platform',
+    'Calendar complications',
+    'Phone battery complication',
+    'Music complications (Android)',
+    'Calories burned complication',
+    'Rain outlook complication',
+    'Weather icons on forecast complications',
+    'Wind direction and pressure trend icons',
+    'Multi-line plugin text',
+    'Vibrate when Bluetooth is lost',
+    'Hourly vibrations renamed hourly indications',
+    'Refresh interval up to 3 hours',
+    'Refresh when you move far away',
+    'Battery usage estimate',
+    'Smaller watch app'
+  ] },
+  { version: '1.4.2', items: [
+    'Previous release'
+  ] }
+];

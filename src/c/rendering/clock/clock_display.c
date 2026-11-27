@@ -2,6 +2,7 @@
 #include "./clock_display.h"
 #include "../../features/feature_layout.h"
 #include "../../features/feature_render.h"
+#include "../background/background_layer.h"
 #include "../../hands/hands_controller.h"
 #include "../../fonts/font_lookup.h"
 #include "../../data/eclipse_ui.h"
@@ -37,7 +38,11 @@ static void draw_digital_clock_panel(Layer *layer, GContext *ctx) {
 
   if (!is_top) {
     graphics_context_set_fill_color(ctx, bg);
+#ifdef PBL_ROUND
+    graphics_fill_circle(ctx, GPoint(bounds.size.w / 2, DIGITAL_BAR_CURVE + DIGITAL_BAR_R), DIGITAL_BAR_R);
+#else
     graphics_fill_rect(ctx, bounds, 0, GCornerNone);
+#endif
   }
 
   // show_seconds is only ever true here for a font PKJS has already
@@ -63,12 +68,18 @@ static void draw_digital_clock_panel(Layer *layer, GContext *ctx) {
   // Digital top (mirrored -- the sky is right below it instead), so
   // the two layouts read as a literal vertical flip of one another
   // rather than each being independently tuned.
+#ifdef PBL_ROUND
+  // Round: the clock sits at the screen-edge end of the panel with a margin for the circular cut-off (top 22 px,
+  // bottom 24 px); the main complication is on the sky side of it (feature_layout.c).
+  int16_t clock_y = is_top ? 22 : bounds.size.h - 24 - font_h;
+#else
   int16_t clock_y =  (is_top ? 44 : 24) - font_h / 2;
+#endif
   GRect clock_rect = GRect(bounds.origin.x - W_OFFSET_BUFFER + clock_x, bounds.origin.y + clock_y, clock_w + 2 * W_OFFSET_BUFFER, font_h);
   GTextAlignment alignment = GTextAlignmentCenter;
 
   // Reduce spacing if the shifted clock would clip.
-  uint8_t side = feature_layout_digital_side_mode(s_data->bottom_style);
+  uint8_t side = PBL_IF_ROUND_ELSE(0, feature_layout_digital_side_mode(s_data->bottom_style));
   if (side == 2) { // right side only -- shift left
     int16_t initial_allowed_area = clock_rect.size.w;
     clock_rect.size.w += 30;
@@ -185,7 +196,7 @@ void clock_display_reparent_countdown(Layer *parent) {
   layer_add_child(parent, s_countdown_layer);
   int8_t y_offset = 0;
   if (s_data->bottom_style >= 5 && s_data->bottom_style < 10) { // Digital top
-    y_offset = 70;
+    y_offset = PBL_IF_ROUND_ELSE(DIGITAL_PANEL_H + 4, 70);
   } else if (s_data->bottom_style <= 4) { // Digital bar / analog
     y_offset = 25;
   }

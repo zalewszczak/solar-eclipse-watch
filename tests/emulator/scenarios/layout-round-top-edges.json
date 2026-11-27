@@ -1,0 +1,19 @@
+{
+  "name": "layout-round-top-edges",
+  "group": "layouts",
+  "platforms": ["gabbro"],
+  "description": "Round digital top: clock with a margin at the top, complication below it, edge groups, two lines on the bottom edge.",
+  "exampleStyle": 8,
+  "dataset": "mild",
+  "settings": { "CONFIG_DIGITAL_SIDES": "both", "CONFIG_DIGITAL_SIDES_PREFERRED": "both" },
+  "preset": {
+    "digitalSides": "both",
+    "bottomMiddleLine1Content": "34",
+    "middleLeftLine1Content": "35",
+    "middleLeftLine2Content": "87",
+    "middleRightLine1Content": "89",
+    "middleRightLine2Content": "110",
+    "upperMiddleLine1Content": "242",
+    "upperMiddleLine2Content": "243"
+  }
+}

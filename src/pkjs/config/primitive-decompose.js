@@ -148,8 +148,8 @@ var PRIMITIVE_TRANSPORT_SEQUENCES = {
   15: [PRIM.PRIM_CLOUD_COVER_ICON, PRIM.PRIM_CLOUD_COVER_TEXT],
   31: [PRIM.PRIM_WEATHER_CONDITION_ICON],
   32: [PRIM.PRIM_WEATHER_CONDITION_ICON, PRIM.PRIM_CURRENT_TEMP_TEXT],
-  34: [PRIM.PRIM_PRESSURE_TEXT],
-  35: [PRIM.PRIM_WIND_DIRECTION_TEXT],
+  34: [PRIM.PRIM_PRESSURE_TREND_ICON, PRIM.PRIM_PRESSURE_TEXT],
+  35: [PRIM.PRIM_WIND_DIRECTION_ICON, PRIM.PRIM_WIND_DIRECTION_TEXT],
   36: [PRIM.PRIM_AQI_TEXT],
   37: [PRIM.PRIM_HUMIDITY_ICON, PRIM.PRIM_DEW_POINT_TEXT],
   38: [PRIM.PRIM_ALTITUDE_ICON, PRIM.PRIM_ALTITUDE_TEXT],
@@ -162,16 +162,18 @@ var PRIMITIVE_TRANSPORT_SEQUENCES = {
   // sequence; only the aux (forecast slot index, 0-8) differs. Composer
   // items for these therefore need aux support the same way timezone
   // primitives do -- see PRIMITIVE_PALETTE's 'Forecast' group below.
-  87: [PRIM.PRIM_FORECAST_OFFSET_ICON, PRIM.PRIM_FORECAST_TEMP_TEXT],
-  88: [PRIM.PRIM_FORECAST_OFFSET_ICON, PRIM.PRIM_FORECAST_TEMP_TEXT],
-  89: [PRIM.PRIM_FORECAST_OFFSET_ICON, PRIM.PRIM_FORECAST_TEMP_TEXT],
-  90: [PRIM.PRIM_FORECAST_OFFSET_ICON, PRIM.PRIM_FORECAST_TEMP_TEXT],
-  91: [PRIM.PRIM_FORECAST_OFFSET_ICON, PRIM.PRIM_FORECAST_TEMP_TEXT],
-  92: [PRIM.PRIM_FORECAST_OFFSET_ICON, PRIM.PRIM_FORECAST_TEMP_TEXT],
-  93: [PRIM.PRIM_FORECAST_OFFSET_ICON, PRIM.PRIM_FORECAST_TEMP_TEXT],
-  94: [PRIM.PRIM_FORECAST_OFFSET_ICON, PRIM.PRIM_FORECAST_TEMP_TEXT],
-  95: [PRIM.PRIM_FORECAST_OFFSET_ICON, PRIM.PRIM_FORECAST_TEMP_TEXT],
+  87: [PRIM.PRIM_FORECAST_OFFSET_ICON, PRIM.PRIM_FORECAST_OFFSET_ICON, PRIM.PRIM_FORECAST_TEMP_TEXT],
+  88: [PRIM.PRIM_FORECAST_OFFSET_ICON, PRIM.PRIM_FORECAST_OFFSET_ICON, PRIM.PRIM_FORECAST_TEMP_TEXT],
+  89: [PRIM.PRIM_FORECAST_OFFSET_ICON, PRIM.PRIM_FORECAST_OFFSET_ICON, PRIM.PRIM_FORECAST_TEMP_TEXT],
+  90: [PRIM.PRIM_FORECAST_OFFSET_ICON, PRIM.PRIM_FORECAST_OFFSET_ICON, PRIM.PRIM_FORECAST_TEMP_TEXT],
+  91: [PRIM.PRIM_FORECAST_OFFSET_ICON, PRIM.PRIM_FORECAST_OFFSET_ICON, PRIM.PRIM_FORECAST_TEMP_TEXT],
+  92: [PRIM.PRIM_FORECAST_OFFSET_ICON, PRIM.PRIM_FORECAST_OFFSET_ICON, PRIM.PRIM_FORECAST_TEMP_TEXT],
+  93: [PRIM.PRIM_FORECAST_OFFSET_ICON, PRIM.PRIM_FORECAST_OFFSET_ICON, PRIM.PRIM_FORECAST_TEMP_TEXT],
+  94: [PRIM.PRIM_FORECAST_OFFSET_ICON, PRIM.PRIM_FORECAST_OFFSET_ICON, PRIM.PRIM_FORECAST_TEMP_TEXT],
+  95: [PRIM.PRIM_FORECAST_OFFSET_ICON, PRIM.PRIM_FORECAST_OFFSET_ICON, PRIM.PRIM_FORECAST_TEMP_TEXT],
 
+  110: [PRIM.PRIM_CALORIES_ICON, PRIM.PRIM_CALORIES_VALUE],
+  111: [PRIM.PRIM_CALORIES_ICON, PRIM.PRIM_CALORIES_ACTIVE_VALUE],
   100: [PRIM.PRIM_HEART_RATE_ICON, PRIM.PRIM_HEART_RATE_VALUE, PRIM.PRIM_STEPS_ICON, PRIM.PRIM_STEPS_VALUE],
   102: [PRIM.PRIM_BATTERY_ICON, PRIM.PRIM_BLUETOOTH_ICON],
   103: [PRIM.PRIM_BATTERY_ICON, PRIM.PRIM_BATTERY_PCT_TEXT, PRIM.PRIM_BLUETOOTH_ICON],
@@ -211,14 +213,14 @@ for (var tzAuxContentId = 44; tzAuxContentId <= 62; tzAuxContentId++) {
   PRIMITIVE_TRANSPORT_AUX[tzAuxContentId] = [zoneIdx, 0, zoneIdx, 0, zoneIdx, 0, 0, 0, 0, 0];
 }
 
-// Content 87-95 (Update 25): each is [PRIM_FORECAST_OFFSET_ICON,
-// PRIM_FORECAST_TEMP_TEXT] with a fixed forecast-slot aux (0-8, matching
+// Content 87-95 (Update 25): each is [PRIM_FORECAST_OFFSET_ICON (hours/days ahead),
+// PRIM_FORECAST_OFFSET_ICON (aux 16+: the condition icon, phone-prepared), PRIM_FORECAST_TEMP_TEXT] with a fixed forecast-slot aux (0-8, matching
 // forecast_temp_c[]'s own index space) baked in per content id -- the
 // content number itself picks the slot, same idea as a timezone content id
 // picking a zone.
 for (var fcContentId = 87; fcContentId <= 95; fcContentId++) {
   var fcIdx = fcContentId - 87;
-  PRIMITIVE_TRANSPORT_AUX[fcContentId] = [fcIdx, fcIdx, 0, 0, 0, 0, 0, 0, 0, 0];
+  PRIMITIVE_TRANSPORT_AUX[fcContentId] = [fcIdx, 16 + fcIdx, fcIdx, 0, 0, 0, 0, 0, 0, 0]; // offset icon, condition icon (aux 16+), temp
 }
 
 // Pebble plugin data (content ids 200-211 = plugin slot 0-11): one generic text
@@ -230,6 +232,39 @@ for (var plugSlot = 0; plugSlot < PLUGIN_SLOT_COUNT; plugSlot++) {
   PRIMITIVE_TRANSPORT_SEQUENCES[PLUGIN_CONTENT_FIRST + plugSlot] = [PRIM.PRIM_PLUGIN_TEXT];
   PRIMITIVE_TRANSPORT_AUX[PLUGIN_CONTENT_FIRST + plugSlot] = [plugSlot, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 }
+
+// Music (Android only), phone battery, odd-state icons, rain outlook and calendar events. Ids 220-243, see
+// CORNER_CATEGORIES in presets-lookups.js. Album art (220/221/224) and the hourly beep bell (240/241/244-247) are
+// deliberately not ported (binary size).
+// Odd-state icons: 228 battery icon only; 230/231/232 are shown only when they need attention.
+var SEQ = PRIMITIVE_TRANSPORT_SEQUENCES, AUXT = PRIMITIVE_TRANSPORT_AUX;
+SEQ[228] = [PRIM.PRIM_BATTERY_ICON];
+SEQ[230] = [PRIM.PRIM_BATTERY_ODD_ICON];
+SEQ[231] = [PRIM.PRIM_BLUETOOTH_ODD_ICON];
+SEQ[232] = [PRIM.PRIM_QUIET_TIME_ODD_ICON];
+SEQ[233] = [PRIM.PRIM_BATTERY_ODD_ICON, PRIM.PRIM_BLUETOOTH_ODD_ICON];
+SEQ[234] = [PRIM.PRIM_BATTERY_ODD_ICON, PRIM.PRIM_BLUETOOTH_ODD_ICON, PRIM.PRIM_QUIET_TIME_ODD_ICON];
+SEQ[235] = [PRIM.PRIM_BATTERY_ICON, PRIM.PRIM_BATTERY_PCT_TEXT, PRIM.PRIM_BLUETOOTH_ODD_ICON, PRIM.PRIM_QUIET_TIME_ODD_ICON];
+SEQ[236] = [PRIM.PRIM_BATTERY_ICON, PRIM.PRIM_BATTERY_PCT_TEXT, PRIM.PRIM_BLUETOOTH_ODD_ICON];
+SEQ[222] = [PRIM.PRIM_MEDIA_STATE_ICON, PRIM.PRIM_MEDIA_TITLE_TEXT];
+SEQ[223] = [PRIM.PRIM_MEDIA_STATE_ICON, PRIM.PRIM_MEDIA_TITLE_TEXT];
+AUXT[223] = [0, 1, 0, 0, 0, 0, 0, 0, 0, 0]; // aux 1 = artist instead of title
+SEQ[225] = [PRIM.PRIM_MEDIA_PROGRESS_BAR, PRIM.PRIM_MEDIA_ELAPSED_TEXT];
+SEQ[226] = [PRIM.PRIM_PHONE_ICON, PRIM.PRIM_PHONE_BATTERY_TEXT];
+SEQ[227] = [PRIM.PRIM_PHONE_ICON];
+// Rain outlook (242 icon + text, 243 text): the forecast icon primitive with aux 31 and plugin text aux 16, filled by PKJS.
+SEQ[242] = [PRIM.PRIM_FORECAST_OFFSET_ICON, PRIM.PRIM_PLUGIN_TEXT];
+AUXT[242] = [31, 16, 0, 0, 0, 0, 0, 0, 0, 0];
+SEQ[243] = [PRIM.PRIM_PLUGIN_TEXT];
+AUXT[243] = [16, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+// Calendar events (237-239) use the generic plugin-text primitive; PKJS fills the virtual plugin text slots
+// CAL_START (12), CAL_NAME (13), CAL_END (14) and CAL_ICON (15).
+SEQ[237] = [PRIM.PRIM_PLUGIN_TEXT, PRIM.PRIM_PLUGIN_TEXT, PRIM.PRIM_SPACE, PRIM.PRIM_PLUGIN_TEXT]; // [cal] 13:30 Meeting
+AUXT[237] = [15, 12, 0, 13, 0, 0, 0, 0, 0, 0];
+SEQ[238] = [PRIM.PRIM_PLUGIN_TEXT, PRIM.PRIM_PLUGIN_TEXT, PRIM.PRIM_DASH, PRIM.PRIM_PLUGIN_TEXT];  // [cal] 13:30-14:45
+AUXT[238] = [15, 12, 0, 14, 0, 0, 0, 0, 0, 0];
+SEQ[239] = [PRIM.PRIM_PLUGIN_TEXT, PRIM.PRIM_PLUGIN_TEXT];                                          // [cal] Meeting
+AUXT[239] = [15, 13, 0, 0, 0, 0, 0, 0, 0, 0];
 
 var PRIMITIVE_SEQUENCE_SLOT_COUNT = 10; // must match PRIMITIVE_FEATURE_MAX (primitives/primitive_storage.h)
 var PRIMITIVE_TRANSPORT_CONTENT_IDS = Object.keys(PRIMITIVE_TRANSPORT_SEQUENCES).map(Number);
@@ -346,12 +381,14 @@ var PRIMITIVE_PALETTE = [
     { id: PRIM.PRIM_WIND_SPEED_TEXT, label: 'Wind speed' },
     { id: PRIM.PRIM_WIND_UNIT_TEXT, label: 'Wind unit (km/h, mph...)' },
     { id: PRIM.PRIM_WIND_DIRECTION_TEXT, label: 'Wind direction' },
+    { id: PRIM.PRIM_WIND_DIRECTION_ICON, label: 'Wind direction icon' },
     { id: PRIM.PRIM_VISIBILITY_ICON, label: 'Visibility icon' },
     { id: PRIM.PRIM_VISIBILITY_TEXT, label: 'Visibility %' },
     { id: PRIM.PRIM_CLOUD_COVER_ICON, label: 'Cloud cover icon' },
     { id: PRIM.PRIM_CLOUD_COVER_TEXT, label: 'Cloud cover %' },
     { id: PRIM.PRIM_PRESSURE_VALUE, label: 'Pressure' },
     { id: PRIM.PRIM_PRESSURE_UNIT_TEXT, label: 'Pressure unit (hPa)' },
+    { id: PRIM.PRIM_PRESSURE_TREND_ICON, label: 'Pressure trend icon' },
     { id: PRIM.PRIM_AQI_VALUE, label: 'Air quality index' },
     { id: PRIM.PRIM_ALTITUDE_ICON, label: 'Altitude icon' },
     { id: PRIM.PRIM_ALTITUDE_VALUE, label: 'Altitude' },
@@ -368,6 +405,9 @@ var PRIMITIVE_PALETTE = [
     { id: PRIM.PRIM_HEART_RATE_VALUE, label: 'Heart rate BPM' },
     { id: PRIM.PRIM_STEPS_ICON, label: 'Steps icon' },
     { id: PRIM.PRIM_STEPS_VALUE, label: 'Steps count' },
+    { id: PRIM.PRIM_CALORIES_ICON, label: 'Calories icon' },
+    { id: PRIM.PRIM_CALORIES_VALUE, label: 'Calories burned (kcal)' },
+    { id: PRIM.PRIM_CALORIES_ACTIVE_VALUE, label: 'Active calories (kcal)' },
     { id: PRIM.PRIM_STEP_GOAL_PCT, label: 'Step goal %' },
     { id: PRIM.PRIM_BATTERY_ICON, label: 'Battery icon' },
     { id: PRIM.PRIM_BATTERY_PCT_TEXT, label: 'Battery %' },
@@ -378,6 +418,12 @@ var PRIMITIVE_PALETTE = [
     { id: PRIM.PRIM_QUIET_TIME_ICON, label: 'Quiet Time icon (shows state)' },
     { id: PRIM.PRIM_QUIET_TIME_PLAIN_ICON, label: 'Quiet Time icon (plain)' },
     { id: PRIM.PRIM_QUIET_TIME_STATUS_TEXT, label: 'Quiet Time ON/OFF' },
+    { id: PRIM.PRIM_PHONE_ICON, label: 'Phone battery icon' },
+    { id: PRIM.PRIM_PHONE_BATTERY_TEXT, label: 'Phone battery %' },
+    { id: PRIM.PRIM_MEDIA_STATE_ICON, label: 'Music: play/pause icon (Android)' },
+    { id: PRIM.PRIM_MEDIA_PROGRESS_BAR, label: 'Music: progress bar (Android)' },
+    { id: PRIM.PRIM_MEDIA_TITLE_TEXT, label: 'Music: track title (Android)' },
+    { id: PRIM.PRIM_MEDIA_ELAPSED_TEXT, label: 'Music: elapsed time (Android)' },
     { id: PRIM.PRIM_SLEEP_TOTAL_ICON, label: 'Sleep icon' },
     { id: PRIM.PRIM_SLEEP_TOTAL_TEXT, label: 'Sleep duration' },
     { id: PRIM.PRIM_SLEEP_RESTFUL_ICON, label: 'Restful sleep icon' },
@@ -603,6 +649,18 @@ var PRIMITIVE_PREVIEW_TEXT = {};
   t[PRIM.PRIM_PRESSURE_UNIT_TEXT] = 'hPa';
   t[PRIM.PRIM_ALTITUDE_UNIT_TEXT] = 'm';
   t[PRIM.PRIM_PLUGIN_TEXT] = 'PLG';
+  t[PRIM.PRIM_CALORIES_ICON] = '(flame)';
+  t[PRIM.PRIM_CALORIES_VALUE] = '1850';
+  t[PRIM.PRIM_CALORIES_ACTIVE_VALUE] = '420';
+  t[PRIM.PRIM_PHONE_ICON] = '(phone)';
+  t[PRIM.PRIM_PHONE_BATTERY_TEXT] = '76%';
+  t[PRIM.PRIM_MEDIA_STATE_ICON] = '(play)';
+  t[PRIM.PRIM_MEDIA_PROGRESS_BAR] = '(progress)';
+  t[PRIM.PRIM_MEDIA_TITLE_TEXT] = 'Track';
+  t[PRIM.PRIM_MEDIA_ELAPSED_TEXT] = '1:23';
+  t[PRIM.PRIM_BATTERY_ODD_ICON] = '(battery)';
+  t[PRIM.PRIM_BLUETOOTH_ODD_ICON] = '(bt)';
+  t[PRIM.PRIM_QUIET_TIME_ODD_ICON] = '(quiet)';
 })();
 
 // Forecast slot options for PRIM_FORECAST_OFFSET_ICON/PRIM_FORECAST_TEMP_TEXT

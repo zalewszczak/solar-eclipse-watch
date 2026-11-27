@@ -1,3 +1,4 @@
+var permissions = require('../settings/permissions');
 // ---- Pebble plugins (new in recent Pebble apps) --------------------------------
 //
 // Plugins are data sources provided by the phone app (weather, battery,
@@ -22,7 +23,8 @@ var getSetting = settings.getSetting;
 var setSetting = settings.setSetting;
 
 var SLOT_COUNT = 12;
-var TEXT_LEN = 16; // bytes per slot on the watch, including the terminating NUL
+var TEXT_LEN = 16;           // characters one complication line shows (15 + terminator)
+var LONG_TEXT_MAX = 96;      // longest plugin text kept; it is cut into TEXT_LEN - 1 character lines
 var SLOTS_KEY = 'CONFIG_PLUGIN_SLOTS';
 var TEXT_SHAPES = ['shortText', 'numericValue', 'timestamp', 'boolean', 'longText'];
 
@@ -114,30 +116,40 @@ function textFromPayloads(payloads) {
   return '';
 }
 
-// UTF-8 encode, cut at a character boundary so it fits maxBytes.
-function utf8Fit(str, maxBytes) {
-  var out = [];
-  for (var i = 0; i < str.length; i++) {
-    var c = str.charCodeAt(i);
-    if (c >= 0xD800 && c <= 0xDBFF) { i++; c = 63; } // surrogate pair: not drawable, use '?'
-    var enc;
-    if (c < 0x80) enc = [c];
-    else if (c < 0x800) enc = [0xC0 | (c >> 6), 0x80 | (c & 63)];
-    else enc = [0xE0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63)];
-    if (out.length + enc.length > maxBytes) break;
-    out = out.concat(enc);
-  }
-  return out;
+// Splits text into lines of at most `width` characters at word boundaries (a word longer than a line is cut).
+function wrapLines(text, width) {
+  var words = String(text || '').replace(/\s+/g, ' ').trim().split(' '), lines = [], cur = '';
+  words.forEach(function (w) {
+    while (w.length > width) {
+      if (cur) { lines.push(cur); cur = ''; }
+      lines.push(w.slice(0, width));
+      w = w.slice(width);
+    }
+    if (!w) return;
+    if (!cur) cur = w;
+    else if (cur.length + 1 + w.length <= width) cur += ' ' + w;
+    else { lines.push(cur); cur = w; }
+  });
+  if (cur) lines.push(cur);
+  return lines;
 }
 
-function textsBytes() {
-  var bytes = [];
+// Slots whose key ends in ~2 / ~3 show the 2nd / 3rd line of the same text instead of the first, so one long
+// text (a plugin's longText, a headline ...) can be spread over several complications.
+function partOfKey(key) {
+  var m = /~(\d)$/.exec(String(key || ''));
+  return m ? Math.max(1, parseInt(m[1], 10)) : 1;
+}
+
+// The 12 plugin texts as plain strings; the phone slots carry them to the watch.
+function texts() {
+  var out = [];
   for (var s = 0; s < SLOT_COUNT; s++) {
-    var enc = utf8Fit(String(slotTexts[s] || '').replace(/\s+/g, ' ').trim(), TEXT_LEN - 1);
-    while (enc.length < TEXT_LEN) enc.push(0);
-    bytes = bytes.concat(enc);
+    var raw = String(slotTexts[s] || '');
+    if (slotKeys[s] && slotKeys[s].indexOf('text|') === 0) { out.push(raw.replace(/\s+/g, ' ').trim().slice(0, TEXT_LEN - 1)); continue; }
+    out.push(wrapLines(raw, TEXT_LEN - 1)[partOfKey(slotKeys[s]) - 1] || (partOfKey(slotKeys[s]) > 1 ? ' ' : '--'));
   }
-  return bytes;
+  return out;
 }
 
 function schedulePush() {
@@ -145,11 +157,12 @@ function schedulePush() {
   if (pushTimer) clearTimeout(pushTimer);
   pushTimer = setTimeout(function () {
     pushTimer = null;
-    try { pushFn(textsBytes()); } catch (e) { console.log('eclipse-watch: plugin push failed - ' + e.message); }
+    try { pushFn(); } catch (e) { console.log('eclipse-watch: plugin push failed - ' + e.message); }
   }, 600);
 }
 
 function setText(slot, text) {
+  text = String(text || '').slice(0, LONG_TEXT_MAX);
   if (slotTexts[slot] === text) return;
   slotTexts[slot] = text;
   schedulePush();
@@ -163,7 +176,7 @@ function setText(slot, text) {
 function parseKey(key) {
   var p = String(key).split('|');
   if (p.length < 4) return null;
-  var property = p.slice(3).join('|');
+  var property = p.slice(3).join('|').replace(/~\d$/, ''); // ~2 / ~3 = show line 2 / 3 of the text
   var index = 0;
   var m = /^(.*)#(\d+)$/.exec(property);
   if (m) { property = m[1]; index = parseInt(m[2], 10); }
@@ -189,12 +202,14 @@ function subscribe(slot) {
       plugin: parsed.plugin || undefined,
       properties: [parsed.property],
       onData: function (envelope) {
+        permissions.mark('plugin:' + slotKeys[slot], false);
         var inst = envelope && envelope.instances && envelope.instances[parsed.index];
         var text = inst && inst.properties ? textFromPayloads(inst.properties[parsed.property]) : '';
         setText(slot, text || '--');
       },
       onError: function (err) {
         console.log('eclipse-watch: plugin ' + slotKeys[slot] + ' error ' + (err && err.code));
+        permissions.mark('plugin:' + slotKeys[slot], !!err && err.code === 'PERMISSION_DENIED');
         setText(slot, (err && err.code === 'PERMISSION_DENIED') ? 'No access' : 'N/A');
       }
     });
@@ -258,7 +273,9 @@ module.exports = {
   readCatalogue: readCatalogue,
   getSlots: getSlots,
   setSlots: setSlots,
-  textsBytes: textsBytes,
+  texts: texts,
+  wrapLines: wrapLines,
+  partOfKey: partOfKey,
   init: init,
   textFromPayloads: textFromPayloads
 };

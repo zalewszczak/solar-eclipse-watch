@@ -12,6 +12,7 @@
 // unchanged; only the module boundary is new.
 
 var settings = require('./settings');
+var platform = require('../platform');
 var getSetting = settings.getSetting;
 var presetsLookups = require('../presets-lookups');
 var MAX_FEATURES = presetsLookups.MAX_FEATURES;
@@ -194,6 +195,8 @@ function bitmapMarkerTransparentCode() { return getSetting('CONFIG_BITMAP_MARKER
 // Whether the corners/edges feature overlay draws underneath the
 // analog hands instead of on top of them -- only meaningful (and only
 // shown on the settings page) when bottomStyle is 'analog'.
+function shakeHandsTranslucentCode() { return getSetting('CONFIG_SHAKE_HANDS_TRANSLUCENT', 'false') === 'true' ? 1 : 0; }
+function btLostVibeCode() { return clampInt(getSetting('CONFIG_BT_LOST_VIBE', '0'), 0, 3, 0); }
 function drawFeaturesBeneathHandsCode() { return getSetting('CONFIG_DRAW_FEATURES_BENEATH_HANDS', 'false') === 'true' ? 1 : 0; }
 
 // Custom hour/second marker system (bigAnalogMarkerStyleCode() === 8,
@@ -343,6 +346,11 @@ function handSecHollowCode() { return handHollowCode('CONFIG_HAND_SEC_HOLLOW'); 
 function handSecHollowThicknessCode() { return handHollowThicknessCode('CONFIG_HAND_SEC_HOLLOW_THICKNESS'); }
 
 function centerCircleRadiusCode() { return clampInt(getSetting('CONFIG_CENTER_CIRCLE_RADIUS', '3'), 0, 30, 3); }
+// 0 = no outline, else the outline colour (0 main, 1 accent, 2 background) + 1.
+function centerCircleOutlineCode() {
+  var v = getSetting('CONFIG_CENTER_CIRCLE_OUTLINE', 'off');
+  return v === 'off' ? 0 : clampInt(v, 0, 2, 0) + 1;
+}
 function centerCircleColorCode() { return handColorFieldCode('CONFIG_CENTER_CIRCLE_COLOR', 0); }
 
 // Reads whichever half of a "dual-context" field's two persisted
@@ -378,6 +386,7 @@ function dualContextSetting(baseKey, fallback) {
 // couple of bitmap styles, the corner-override toggle); Digital's
 // depends only on which side(s) are currently active.
 function analogEdgeAvailability() {
+  if (platform.round) return { upper: true, bottom: true, left: true, right: true }; // the round dials leave every edge free
   var markerStyle = storedMarkerStyleId();
   var override = getSetting('CONFIG_BITMAP_CORNER_OVERRIDE', 'false') === 'true';
   if (markerStyle < 3 || markerStyle === 5 || markerStyle >= 8) { // ring-based styles (0-2, 8-10) and Tally leave every edge free
@@ -530,6 +539,7 @@ function middleRightLine2ColorModeCode() {
 function showSunTimeCode() { return getSetting('CONFIG_SHOW_SUN_TIME', 'false') === 'true' ? 1 : 0; }
 function showIssCode() { return getSetting('CONFIG_SHOW_ISS', 'false') === 'true' ? 1 : 0; }
 function showFlightsCode() { return getSetting('CONFIG_SHOW_FLIGHTS', 'false') === 'true' ? 1 : 0; }
+function fisheyeSkyCode() { return getSetting('CONFIG_FISHEYE_SKY', 'true') === 'true' ? 1 : 0; }
 function showMajorStarsCode() { return getSetting('CONFIG_SHOW_MAJOR_STARS', 'true') === 'true' ? 1 : 0; }
 function auroraEnabledCode() { return getSetting('CONFIG_AURORA_ENABLED', 'false') === 'true' ? 1 : 0; }
 function vibrateOnPhaseChangeCode() { return getSetting('CONFIG_VIBRATE_ON_PHASE_CHANGE', 'false') === 'true' ? 1 : 0; }
@@ -664,6 +674,8 @@ module.exports = {
   bigAnalogMarkerStyleCode: bigAnalogMarkerStyleCode,
   bitmapMarkerTransparentCode: bitmapMarkerTransparentCode,
   drawFeaturesBeneathHandsCode: drawFeaturesBeneathHandsCode,
+  shakeHandsTranslucentCode: shakeHandsTranslucentCode,
+  btLostVibeCode: btLostVibeCode,
   clampInt: clampInt,
   customMarkerStyleCode: customMarkerStyleCode,
   customMarkerBorderCode: customMarkerBorderCode,
@@ -740,6 +752,7 @@ module.exports = {
   handSecHollowThicknessCode: handSecHollowThicknessCode,
   centerCircleRadiusCode: centerCircleRadiusCode,
   centerCircleColorCode: centerCircleColorCode,
+  centerCircleOutlineCode: centerCircleOutlineCode,
   dualContextSetting: dualContextSetting,
   analogEdgeAvailability: analogEdgeAvailability,
   digitalSideActive: digitalSideActive,
@@ -764,6 +777,7 @@ module.exports = {
   showIssCode: showIssCode,
   showFlightsCode: showFlightsCode,
   showMajorStarsCode: showMajorStarsCode,
+  fisheyeSkyCode: fisheyeSkyCode,
   auroraEnabledCode: auroraEnabledCode,
   vibrateOnPhaseChangeCode: vibrateOnPhaseChangeCode,
   hourlyVibeModeCode: hourlyVibeModeCode,

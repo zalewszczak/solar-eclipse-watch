@@ -30,7 +30,8 @@
 module.exports =
 'function collectSettings(forceRefresh) {' +
 '  var mins = parseInt(document.getElementById("updateMins").value, 10);' +
-'  if (isNaN(mins) || mins < 5) mins = 20;' +
+'  if (isNaN(mins) || mins < 5) mins = 60;' +
+'  if (mins > 180) mins = 180;' +
 '  var bottomStyleVal = document.getElementById("bottomStyleValue").value;' +
 // Belt-and-suspenders re-check, independent of whatever the (possibly
 // stale, possibly never-recomputed-since-load) Show Seconds checkbox
@@ -86,6 +87,9 @@ module.exports =
 '    CONFIG_LOCATION_NAME: document.getElementById("locationName").value,' +
 '    CONFIG_OWM_KEY: document.getElementById("owmKey").value,' +
 '    CONFIG_UPDATE_MINS: mins,' +
+'    CONFIG_LOC_TRIGGER_ENABLED: document.getElementById("locTriggerEnabled").checked,' +
+'    CONFIG_LOC_TRIGGER_KM: document.getElementById("locTriggerKm").value,' +
+'    CONFIG_LOC_CHECK_MINS: document.getElementById("locCheckMins").value,' +
 '    CONFIG_CLOCK_FONT: document.getElementById("clockFont").value,' +
 '    CONFIG_LAST_BIG_DIGITAL_FONT_ID: lastBigDigitalFontId === null ? "" : String(lastBigDigitalFontId),' +
 '    CONFIG_LAST_DIGITAL_FONT_ID: lastDigitalFontId === null ? "" : String(lastDigitalFontId),' +
@@ -95,6 +99,7 @@ module.exports =
 '    CONFIG_ALTITUDE_UNIT: document.getElementById("altitudeUnit").value,' +
 '    CONFIG_SKY_MODE: document.getElementById("skyMode").value,' +
 '    CONFIG_SHOW_MAJOR_STARS: document.getElementById("showMajorStars").checked,' +
+'    CONFIG_FISHEYE_SKY: document.getElementById("fisheyeSky").checked,' +
 '    CONFIG_WEATHER_ICON_STYLE: document.getElementById("weatherIconStyle").value,' +
 '    CONFIG_SHOW_SECONDS: showSecondsVal,' +
 '    CONFIG_CUSTOM_BG: document.getElementById("customBgValue").value,' +
@@ -111,6 +116,8 @@ module.exports =
 '    CONFIG_BITMAP_MARKER_TRANSPARENT: document.getElementById("bitmapMarkerTransparent").checked,' +
 '    CONFIG_BITMAP_CORNER_OVERRIDE: document.getElementById("bitmapCornerOverride").checked,' +
 '    CONFIG_DRAW_FEATURES_BENEATH_HANDS: document.getElementById("drawFeaturesBeneathHands").checked,' +
+'    CONFIG_SHAKE_HANDS_TRANSLUCENT: document.getElementById("shakeHandsTranslucent").checked,' +
+'    CONFIG_BT_LOST_VIBE: document.getElementById("btLostVibe").value,' +
 '    CONFIG_UPPER_MIDDLE_LINE1_CONTENT_ANALOG: dualCtxVal("upperMiddleLine1", "Content", "analog"),' +
 '    CONFIG_UPPER_MIDDLE_LINE1_CONTENT_DIGITAL: dualCtxVal("upperMiddleLine1", "Content", "digital"),' +
 '    CONFIG_UPPER_MIDDLE_LINE1_COLOR_ANALOG: dualCtxVal("upperMiddleLine1", "Color", "analog"),' +
@@ -255,6 +262,7 @@ module.exports =
 '    CONFIG_HAND_SEC_HOLLOW_THICKNESS: document.getElementById("handSecHollowThickness").value,' +
 '    CONFIG_CENTER_CIRCLE_RADIUS: document.getElementById("centerCircleRadius").value,' +
 '    CONFIG_CENTER_CIRCLE_COLOR: document.getElementById("centerCircleColor").value,' +
+'    CONFIG_CENTER_CIRCLE_OUTLINE: document.getElementById("centerCircleOutline").value,' +
 '    CONFIG_DEBUG_OVERRIDE_DATA: document.getElementById("debugData").value,' +
 '    CONFIG_PRESET_1_NAME: document.getElementById("presetSlot1Name").value,' +
 '    CONFIG_PRESET_1_JSON: document.getElementById("presetSlot1Json").value,' +
@@ -305,6 +313,7 @@ module.exports =
 'function save(forceRefresh) {' +
 '  var settings = collectSettings(forceRefresh);' +
 '  if (LIVE.active) { liveSend(settings, true); return; }' +
+'  if (typeof CL_SEEN_PENDING === "string" && CL_SEEN_PENDING) settings.CONFIG_CHANGELOG_SEEN = CL_SEEN_PENDING;' +
 '  var returnTo = getQueryParam("return_to", "pebblejs://close#");' +
 '  document.location = returnTo + encodeURIComponent(JSON.stringify(settings));' +
 '}' +

@@ -106,6 +106,9 @@ void weather_effects_draw_effect(GContext *ctx, GRect bounds, uint8_t condition,
 }
 
 // Fixed streak positions/angles for meteor showers -- how many are
+// Streak coordinates are laid out for the 200x228 screen; centre them on any larger screen.
+#define METEOR_DX ((PBL_DISPLAY_WIDTH - 200) / 2)
+#define METEOR_DY ((PBL_DISPLAY_HEIGHT - 228) / 2)
 static const CompactPoint METEOR_STARTS[6] = {
   { 30, 15 }, { 80, 10 }, { 130, 20 }, { 165, 40 }, { 50, 45 }, { 110, 55 },
 };
@@ -122,8 +125,8 @@ void weather_effects_draw_meteors(GContext *ctx, GRect bounds, uint8_t intensity
   graphics_context_set_stroke_width(ctx, 1);
   for (int i = 0; i < count; i++) {
     graphics_draw_line(ctx,
-      GPoint(bounds.origin.x + METEOR_STARTS[i].x, bounds.origin.y + METEOR_STARTS[i].y),
-      GPoint(bounds.origin.x + METEOR_ENDS[i].x, bounds.origin.y + METEOR_ENDS[i].y));
+      GPoint(bounds.origin.x + METEOR_DX + METEOR_STARTS[i].x, bounds.origin.y + METEOR_DY + METEOR_STARTS[i].y),
+      GPoint(bounds.origin.x + METEOR_DX + METEOR_ENDS[i].x, bounds.origin.y + METEOR_DY + METEOR_ENDS[i].y));
   }
 }
 

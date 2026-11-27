@@ -154,14 +154,26 @@ void feature_icons_draw_render_icon(GContext *ctx, uint8_t icon_kind, int16_t ic
                                               outline_style, outline_color, color);
       return;
     }
-    case 17: { // altitude mountain glyph
+    case 15: case 16: case 17: case 31: case 32: case 38: case 39: { // vector glyphs: pressure trend, wind direction,
+                      // altitude mountain, phone (extra = charge, flag = unknown), music state, calories, calendar
       GPoint pos = GPoint(icon_x, box_y + (row_height - 12) / 2);
-      if (do_outline) {
-        for (int i = 0; i < offs_n; i++) {
-          feature_vector_icons_mountain(ctx, GPoint(pos.x + offs[i].x, pos.y + offs[i].y), outline_color);
+      for (int i = -1; i < (do_outline ? offs_n : 0); i++) {
+        GPoint p = i < 0 ? pos : GPoint(pos.x + offs[i].x, pos.y + offs[i].y);
+        GColor c = i < 0 ? color : outline_color;
+        switch (icon_kind) {
+          case 15: feature_vector_icons_pressure_trend(ctx, p, (uint8_t)icon_extra, c); break;
+          case 16: feature_vector_icons_wind_direction(ctx, p, icon_extra, c); break;
+          case 17: feature_vector_icons_mountain(ctx, p, c); break;
+          case 31: feature_vector_icons_phone(ctx, GPoint(p.x, p.y - 2), c, i < 0 ? icon_extra : 0, i < 0 ? icon_flag : true); break;
+          case 32: feature_vector_icons_media_state(ctx, GPoint(p.x, p.y - 2), c, (uint8_t)icon_extra); break;
+          case 38: feature_vector_icons_flame(ctx, p, c); break;
+          default: feature_vector_icons_calendar(ctx, p, c); break;
         }
       }
-      feature_vector_icons_mountain(ctx, pos, color);
+      return;
+    }
+    case 34: { // media progress bar (extra = percent, flag = length unknown)
+      feature_vector_icons_progress_bar(ctx, GPoint(icon_x, box_y + (row_height - 5) / 2), 28, icon_extra, icon_flag, color);
       return;
     }
     case 13: { // bluetooth -- own case rather than the generic STYLED_ICONS
@@ -169,6 +181,23 @@ void feature_icons_draw_render_icon(GContext *ctx, uint8_t icon_kind, int16_t ic
       GPoint pos = GPoint(icon_x, box_y + (row_height - ICON_ROWS) / 2);
       feature_icon_assets_draw_styled_with_outline(ctx, pos, &BLUETOOTH_ICON_SET, icon_style,
                                                    outline_style, outline_color, color, ICON_DRAW_W, ICON_DRAW_H);
+      // Disconnected: Simple/Hollow already turn red through `color`; the Full color
+      // art keeps its own colors, so it gets a red X across it.
+      if (icon_flag && icon_style == 2) {
+        GPoint a = GPoint(pos.x + 3, pos.y + 1), b = GPoint(pos.x + 12, pos.y + 10);
+        GPoint c = GPoint(pos.x + 12, pos.y + 1), d = GPoint(pos.x + 3, pos.y + 10);
+        if (do_outline) {
+          graphics_context_set_stroke_color(ctx, outline_color);
+          graphics_context_set_stroke_width(ctx, 4);
+          graphics_draw_line(ctx, a, b);
+          graphics_draw_line(ctx, c, d);
+        }
+        graphics_context_set_stroke_color(ctx, GColorRed);
+        graphics_context_set_stroke_width(ctx, 2);
+        graphics_draw_line(ctx, a, b);
+        graphics_draw_line(ctx, c, d);
+        graphics_context_set_stroke_width(ctx, 1);
+      }
       return;
     }
     case 27: { // compass -- asleep (Zz glyph) or a live heading rose with a distinct north arrow
@@ -227,7 +256,7 @@ uint8_t feature_icons_weather_category(uint8_t weather_condition, uint8_t cloud_
 
 
 // Widths include the fixed 5px gap after the icon. Keeping this as a compact
-static const uint8_t s_icon_plus_gap_width[31] = {
+static const uint8_t s_icon_plus_gap_width[40] = {
   [1] = 15, [2] = 15, [3] = 13, [4] = 21,
   [5] = 15, [6] = 15, [7] = 15, [8] = 15, [9] = 15, [10] = 15,
   [11] = 22, [13] = 15, [14] = 20, [15] = 12, [16] = 14, [17] = 20,
@@ -239,9 +268,12 @@ static const uint8_t s_icon_plus_gap_width[31] = {
   // drawing it "oversized" at 16x16: the layout only pays for the half
   // that's populated.
   [30] = 10,
+  // Phone, music state, progress bar; 35-37 are blank stand-ins reserving the width of battery 3, Bluetooth 13
+  // and Quiet Time 29 while those are in their normal state (they draw nothing); calories flame, calendar.
+  [31] = 15, [32] = 14, [34] = 32, [35] = 13, [36] = 15, [37] = 20, [38] = 17, [39] = 17,
 };
 
 int16_t feature_icons_plus_gap_width(int icon_kind) {
-  if ((unsigned)icon_kind >= 31u) return 0;
+  if ((unsigned)icon_kind >= 40u) return 0;
   return s_icon_plus_gap_width[icon_kind];
 }

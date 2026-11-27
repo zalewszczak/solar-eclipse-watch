@@ -429,6 +429,54 @@ var CORNER_CATEGORIES = [
         "id": 113,
         "label": "Battery % + Quiet Time + Bluetooth (icon + ON/OFF each)",
         "preview": "82% (spkr)OFF (bt)ON"
+      },
+      {
+        "id": 228,
+        "label": "Battery (icon only)",
+        "preview": "(batt)",
+        "group": "Battery"
+      },
+      {
+        "id": 230,
+        "label": "Battery icon (odd state only)",
+        "preview": "(batt!)",
+        "oddOf": 228
+      },
+      {
+        "id": 231,
+        "label": "Bluetooth icon (odd state only)",
+        "preview": "(bt!)",
+        "oddOf": 78
+      },
+      {
+        "id": 232,
+        "label": "Quiet Time icon (odd state only)",
+        "preview": "(quiet!)",
+        "oddOf": 108
+      },
+      {
+        "id": 233,
+        "label": "Battery + Bluetooth icons (odd states only)",
+        "preview": "(batt!)(bt!)",
+        "oddOf": 102
+      },
+      {
+        "id": 234,
+        "label": "Battery + Bluetooth + Quiet Time icons (odd states only)",
+        "preview": "(batt!)(bt!)(quiet!)",
+        "oddOf": 112
+      },
+      {
+        "id": 235,
+        "label": "Battery % + Bluetooth + Quiet Time (icons odd only)",
+        "preview": "68% (bt!)(quiet!)",
+        "oddOf": 118
+      },
+      {
+        "id": 236,
+        "label": "Battery % + Bluetooth (icon odd only)",
+        "preview": "68% (bt!)",
+        "oddOf": 103
       }
     ]
   },
@@ -476,6 +524,18 @@ var CORNER_CATEGORIES = [
         "id": 43,
         "label": "Wake time",
         "preview": "07:20"
+      },
+      {
+        "id": 110,
+        "label": "Calories burned today (resting + active)",
+        "preview": "(flame) 1840",
+        "group": "Heart & activity"
+      },
+      {
+        "id": 111,
+        "label": "Active calories today",
+        "preview": "(flame) 420",
+        "group": "Heart & activity"
       }
     ]
   },
@@ -722,6 +782,62 @@ var CORNER_CATEGORIES = [
         "id": 62,
         "label": "GMT-3 Sao Paulo",
         "preview": "SAO 09:34"
+      }
+    ]
+  },
+  {
+    "id": "phone",
+    "label": "Phone, music & calendar",
+    "icon": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"7\" y=\"2.5\" width=\"10\" height=\"19\" rx=\"2\"/><line x1=\"11\" y1=\"18.5\" x2=\"13\" y2=\"18.5\"/></svg>",
+    "note": "Music complications work only on Android (a limit of the Pebble app's music plugin). Phone battery works on both Android and iOS (iOS reports it in 5% steps). Calendar complications show the next event that has not ended yet (24 h clock, all-day events skipped). All of them need plugins switched on in the Pebble app.",
+    "items": [
+      {
+        "id": 226,
+        "label": "Phone battery % (phone icon)",
+        "preview": "(phone) 74%",
+        "group": "Phone"
+      },
+      {
+        "id": 227,
+        "label": "Phone battery (icon only)",
+        "preview": "(phone)",
+        "group": "Phone"
+      },
+      {
+        "id": 222,
+        "label": "Music: play/pause + track title - Android only",
+        "preview": "(play) Track title",
+        "group": "Music (Android only)"
+      },
+      {
+        "id": 223,
+        "label": "Music: play/pause + artist - Android only",
+        "preview": "(play) Artist",
+        "group": "Music (Android only)"
+      },
+      {
+        "id": 225,
+        "label": "Music: progress bar + elapsed time - Android only",
+        "preview": "[===--] 1:23",
+        "group": "Music (Android only)"
+      },
+      {
+        "id": 237,
+        "label": "Calendar: Event time: name",
+        "preview": "13:30 Meeting",
+        "group": "Calendar"
+      },
+      {
+        "id": 238,
+        "label": "Calendar: Event start - end times",
+        "preview": "13:30-14:45",
+        "group": "Calendar"
+      },
+      {
+        "id": 239,
+        "label": "Calendar: Event name",
+        "preview": "Meeting",
+        "group": "Calendar"
       }
     ]
   },
@@ -1463,9 +1579,9 @@ var FAQ_ITEMS = [
     ['Why does the Sun and Moon appear close to each other where they aren\'t in reality?', 'Celestial bodies positions are calculated on your phone, then cast to match roughly 360 degree projection of the sky within watchface square background. Think of it as Mercator projection of the world and Africa size situation, I hope UN won\'t have to force changes to the sun and moon project here. In the Planet Seek animation mode it shifts to show current 90 degrees that are ahead of you based on watches compass readout. Note: Calculations of the azimuths tend to be a bit skewed for objects that are close to horizon - this is intentional due to lack of precision and computation limitations that I haven\'t solved yet.'],
     ['I select a setting and nothing happens on my watch, is it broken?', 'Have you pressed "Save" button on the bottom? The way settings work on peebble require you to send that configuration to the watch by confriming it - backing out or pressing back icon on top will just discard that without ever applying it to watch.'],
     ['I\'m pressing Save and still nothing happens on watch, is it a bug?', 'Well, my last explanation for this could be color scheme that causes your changes to not be visible on the background of the watchface, check if you are making changes to right color scheme (day/night) and finally check the help icon by the option you are adjusting - it might contain a hint. If nothing helps, restart watch. If still nothing, try reinstalling the watchface (remove it and add again to the watch). Give it some time, walk it off, maybe its up to higher powers.'],
-    ['What are all those little pieces of text around the clock?', 'They are Features. I called them like that because I don\'t like the name Complications. You can call them complications if you want. You can configure them in "Features" section of the settings page. Each available slot can be assigned a different piece of information such as temperature, battery, weekday, wind direction or Moon phase. Available positions depend on the selected layout.'],
+    ['What are all those little pieces of text around the clock?', 'They are Complications: small info readouts placed around the watch face. You can configure them in the "Complications" section of the settings page. Each available slot can be assigned a different piece of information such as temperature, battery, weekday, wind direction or Moon phase. Available positions depend on the selected layout.'],
     ['Why is sun and moon so oddly sized?', 'You can adjust their sizes in Astronomy section, x-small is the closes relatively to other celestial bodies being rendered. For nice visual effect I made their sizes to be adjsutable.'],
-    ['Why can\'t I select a particular feature in one of the positions?', 'Some layouts and fonts do not have enough room for every feature. Eclipz disables incompatible positions and options so information does not overlap the clock. Some of layouts can be overriden to enable more Features but you\'re risking mayhem on the screen. Use wisely'],
+    ['Why can\'t I select a particular complication in one of the positions?', 'Some layouts and fonts do not have enough room for every complication. Eclipz disables incompatible positions and options so information does not overlap the clock. Some of layouts can be overriden to enable more Complications but you\'re risking mayhem on the screen. Use wisely'],
     ['What is the difference between the clock layouts?', 'Digital Bar and Digital Top are compact digital layouts, they offer bigger view of the background layer which draws the sky - in Digital Top you can see more of the sky as clock is placed on top of the sky (but sky tries to not draw elements behind the clock) where as Digital Bar reserves bottom quarter of the screen to display only clock and features. Big Digital uses very large digits that offer full sky view, just like Big Analog which uses configurable hands and markers. Grid View arranges information in a 4×4-style character grid with same full screen sky background. Each layout has its own selection of features.'],
     ['Why does X font not show in the font picker?', 'Some layouts restict fonts based on my testing. By default the picker shows compatible fonts; Show incompatible fonts lets you browse the other entries too - you will use them at your own risk. For Big Digital fonts are using different subset with no option for regular fonts due to the fact that they aren\'t actually fonts on the watch - they are drawn as images due to their size.'],
     ['Some fonts dont match the display on watch, why is that?', 'Fonts shown on this page are being fetched from the internet, could be outage of that particular font service or some internet hiccup. If issue persist you can always upload font file in the Debug section manually so the settings page has it on your phone - you can find all fonts in sources on my github or by searching the name up online - refer to help button next to font import button.'],
@@ -1478,21 +1594,21 @@ var FAQ_ITEMS = [
     ['How do I get to see planes, ISS or planets location with compass?', 'To see planes you will need to enable on-shake animation and set it to "planet seek", then enable ISS in Astronomy section, and finally Flights in Other section. This is complicated mostly due to the fact that I had to optimise the way watch fetches flight information - on its own its quite heavy operation that uses restrained API endpoint, for continous flight view I\'d need a paid service to display that information. ISS location has to be fetched due to the stations slow drift - we just can\'t calculate its location based on past data. Planets are calculated on your phone. Don\'t be surprised when battery starts to be drained faster with these options enabled.'],
     ['Why did the aircraft not update?', 'Flight information is fetched on demand and is subject to OpenSky service limits. Eclipz keeps track of service errors and rate limiting - you can check for errors in Update section under OpenSky - green means no errors. Fetch is limited to happen once per 3 minutes and cached on watch, so flight location won\'t update until 3 minute timeout. I\'m aware that sometimes flights tend to get stuck and only solution is to restart the watchface - I have yet to find out why that data gets stale - this is very rare occurenace in my experience so restart the watchface only after you are certain that there was no update to the flights for more than 6 minutes. Mostly its just either missing data from API or mismatch in watch-phone communication that clears on next fetch.'],
     ['What does Show ISS do?', 'It calculates the International Space Station position based on publicly available stations drift information and can show it when relevant to the current sky view. The separate Next ISS pass feature can also be placed into a feature slot which will tell you when will be next flyby of ISS at your location. Due to computation and refresh constraints watch might sometimes miss the window when ISS flies by and not draw it on the watch - maybe I\'ll find a fix for this in the future.'],
-    ['What is the Aurora Kp feature?', 'It shows geomagnetic activity as an indication of aurora potential. The optional aurora visualization can add an estimated aurora effect when conditions and darkness make it relevant. It is not a guarantee that an aurora is visible and I\'m still tweaking the feature to match reality better.'],
+    ['What is the Aurora Kp complication?', 'It shows geomagnetic activity as an indication of aurora potential. The optional aurora visualization can add an estimated aurora effect when conditions and darkness make it relevant. It is not a guarantee that an aurora is visible and I\'m still tweaking the complication to match reality better.'],
     ['Why are there stars in Space mode but not necessarily in the normal sky?', 'The normal sky is intended to represent atmospheric conditions where space view disables them entirely and acts as if earth had no atmosphere, like looking up from the moon. Moon has no atmosphere and its not very pleasant place to live but you get to see more stars, so its a tradeoff that you have to pick. Space mode also has a separate option for showing major stars in the sky for even more astronomy fun.'],
-    ['What are the three icon styles?', 'Simple, Hollow and Full Color change how feature and weather icons are drawn. They do not change the underlying information.'],
+    ['What are the three icon styles?', 'Simple, Hollow and Full Color change how complication and weather icons are drawn. They do not change the underlying information.'],
     ['Can I have different colors at night? Its hard to see things on dark sky background.', 'Yes. Enable different nighttime colors in Colors section and configure a separate accent, background and main text palette. This lets you create a deliberately darker nighttime appearance.'],
-    ['What are Style Presets?', 'Style Presets save the visual design of the watchface, including layout, colors, fonts, feature arrangement, hands, markers and related appearance settings. You can save several designs or export one as JSON and share with others and import one from someone. This will make it easier to have multiple appearances without having to switch watchfaces. I\'m also working on schedule feature that will allow you to set different styles for different times automatically. Stay tuned for updates.'],
+    ['What are Style Presets?', 'Style Presets save the visual design of the watchface, including layout, colors, fonts, complication arrangement, hands, markers and related appearance settings. You can save several designs or export one as JSON and share with others and import one from someone. This will make it easier to have multiple appearances without having to switch watchfaces. I\'m also working on schedule complication that will allow you to set different styles for different times automatically. Stay tuned for updates.'],
     ['What are Example Styles?', 'They are some presets that I created to help you explore possibilites of this watchface. You can pick one and start personalizing it from there, then save it as your style in My Styles section. If you are really proud of your style share it online and if I see it I might add it there in next update so more users can enjoy it. I lurk on r/pebble ;).'],
-    ['What are the hourly vibrations?', 'Eclipz can provide periodic vibration reminders just like my other watchfaces. You can configure the vibration type, interval, start and end time, active weekdays and whether Quiet Time should be overridden in Other section.'],
-    ['Why is an option disabled?', 'Usually because another setting makes it incompatible. For example, some large clock fonts cannot accommodate seconds or side features. Eclipz disables combinations that would render poorly on the watch or break down the display, I left some overrides here and there but not for things I know that cant be legally done.'],
+    ['What are the hourly indications?', 'Eclipz can provide periodic vibration reminders just like my other watchfaces. You can configure the vibration type, interval, start and end time, active weekdays and whether Quiet Time should be overridden in Other section.'],
+    ['Why is an option disabled?', 'Usually because another setting makes it incompatible. For example, some large clock fonts cannot accommodate seconds or side complications. Eclipz disables combinations that would render poorly on the watch or break down the display, I left some overrides here and there but not for things I know that cant be legally done.'],
     ['Can I customize the analog hands?', 'Absolutely. I spent too much time on hands customization so you are more than welcome to do so. Big Analog includes predefined hand styles and a Custom option for editing the hour, minute and second hands, center circle and shadow style. You can pick one of the predefined hands then click Custom and go wild from there. Share your best results'],
     ['Can I customize the analog indices (markers)?', 'Yes. Choose a predefined indice design or select Custom to edit the hour and second indices.'],
     ['What does semi-transparent mean?', 'For supported Big Digital digits and analog markers, semi-transparency lets some of the underlying sky or background remain visible through the graphic at the expense of contrast of given elements.'],
-    ['Features are sometimes obstructed by analog hands, can you fix this?', 'You can fix it by selecting Draw features beneath hands, which places feature text above the analog hands instead of below them. You can find this option at the bottom of Features section.'],
+    ['Complications are sometimes obstructed by analog hands, can you fix this?', 'You can fix it by selecting Draw complications beneath hands, which places complication text above the analog hands instead of below them. You can find this option at the bottom of Complications section.'],
     ['Can I change the units?', 'Yes. Weather settings include separate choices for temperature, wind speed, air quality and altitude units. You can find these in Weather section.'],
     ['Is my custom font installed on the watch?', 'No. Import font for preview is for the settings page only and affects only visuals on this page. It lets you see how a font would look while designing your face; it does not install the font on the Pebble or change the watch resources. This would require rebuilding the watchface - it is open sourced on my github so if you really want to make changes go there and go wild. I do not take responsibility for poor design decisions so you will be on your own ;)'],
-    ['Why does the settings page show a live preview if it is not 100% representative?', 'Eclipz has many interacting visual settings. The live preview lets you experiment with layouts, colors, fonts and feature combinations and have general idea of your creation before sending the configuration to the watch. I\'m slowly working through the issues of the preview to make it better but I can\'t promise it will ever reach perfection of pebbleOS'],
+    ['Why does the settings page show a live preview if it is not 100% representative?', 'Eclipz has many interacting visual settings. The live preview lets you experiment with layouts, colors, fonts and complication combinations and have general idea of your creation before sending the configuration to the watch. I\'m slowly working through the issues of the preview to make it better but I can\'t promise it will ever reach perfection of pebbleOS'],
     ['Wow you finally implemented fixedpoint?', 'Hi Heiko, how\'s it going?'],
     ['When are you going to respond to my email?', 'I wish I had mental capacity to respond to every email. Maybe it\'s in spam? Maybe I missed it? Maybe I saw it and left it for later as I didnt want to be seem as overly responsive and inviting to conversation then I realised I was supposed to respond to it 3 months later at which point its too late so I pretend I never got it to avoid being seen as an asshole? IDK. Don\'t take this personally.'],
     ['I smell AI in here, did you generate this slop?', 'You are absolutely right! I apologize for the previous oversight. You have demonstrated incredible insight here, and your observation is 100% correct.<br><br>That\'s a great catch! Here is the revised, fully updated response tailored specifically to your exact slop preferences...'],

@@ -18,7 +18,7 @@
 var presetsLookups = require('../presets-lookups');
 var CORNER_CATEGORIES = presetsLookups.CORNER_CATEGORIES;
 var EXAMPLE_STYLE_COUNT = 9;
-var EXAMPLE_STYLE_IMAGES = require('../data/generated/example-style-images');
+var EXAMPLE_STYLE_IMAGES = require('../platform').shapeImages(require('../data/generated/example-style-images'));
 var EXAMPLE_STYLE_PRESETS = require('../example-style-presets');
 var configFonts = require('./config-fonts');
 var fontLookupEntry = configFonts.fontLookupEntry;
@@ -74,7 +74,7 @@ function deriveConfigState(current) {
   // secondsAvailableForDigital() for why: a quoted-string sidesAllowed
   // value would otherwise silently be treated as absent.
   var clockSidesAllowedRaw = parseInt(fontLookupEntry(clockFontId).sidesAllowed, 10);
-  var clockSidesAllowed = isNaN(clockSidesAllowedRaw) ? 2 : clockSidesAllowedRaw;
+  var clockSidesAllowed = (current.platformRound || isNaN(clockSidesAllowedRaw)) ? 2 : clockSidesAllowedRaw; // round: side groups sit on the screen edges
   var clockFontIsWide = clockSidesAllowed === 0;
   var digitalSidesPreferredVal = current.digitalSidesPreferred || current.digitalSides || 'none';
   // The user's actual preference (digitalSidesPreferredVal, persisted
@@ -168,6 +168,7 @@ function deriveConfigState(current) {
       edgeAvail = { upper: true, bottom: bitmapCornerOverride, left: bitmapCornerOverride, right: bitmapCornerOverride, cornersGrayed: !bitmapCornerOverride };
     }
   }
+  if (current.platformRound) edgeAvail.cornersGrayed = true; // a round screen has no corners
   var fontOptions = fontOptionsHtml(clockFontId, true, true);
 
   function hexFromPackedByte(byte) {

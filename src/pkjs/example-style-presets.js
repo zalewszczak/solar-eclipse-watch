@@ -26,7 +26,14 @@
 // 10th example later means bumping that number, adding
 // resources/example-styles/10.png, and adding a "10" entry here --
 // nothing else in the code needs to change.
-module.exports = {
+//
+// One table per platform shape so the example styles can be tuned independently:
+//   square = Pebble Time 2 (emery), round = Pebble Round 2 (gabbro). Slot n pairs with the example-style
+//   screenshot of the same slot number for that shape (resources/{square,round}/example-styles/<n>.png).
+// The round table started as a copy of the square one; redesign its slots once they have been seen on a round screen.
+var platform = require('./platform');
+
+var EXAMPLE_STYLE_PRESETS_SQUARE = {
   "1": {title: "Pebble sky", description: "Simple hands, weather sky and retro features in corners, not too much, not too little, just pebble enough", preset: {
     "bottomStyleValue": "analog",
     "clockFont": "37",
@@ -1061,3 +1068,7 @@ module.exports = {
     }
   }
 };
+
+var EXAMPLE_STYLE_PRESETS_ROUND = JSON.parse(JSON.stringify(EXAMPLE_STYLE_PRESETS_SQUARE));
+
+module.exports = platform.round ? EXAMPLE_STYLE_PRESETS_ROUND : EXAMPLE_STYLE_PRESETS_SQUARE;

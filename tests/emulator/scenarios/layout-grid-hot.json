@@ -1,0 +1,7 @@
+{
+  "name": "layout-grid-hot",
+  "group": "layouts",
+  "description": "Style 6 (grid layout) on a hot day with extreme UV, air quality and temperature values.",
+  "exampleStyle": 6,
+  "dataset": "hot"
+}

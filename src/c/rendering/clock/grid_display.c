@@ -5,8 +5,14 @@
 
 #define GRID_SIZE 4
 #define GRID_CELLS (GRID_SIZE * GRID_SIZE)
+#ifdef PBL_ROUND
+// The 4x4 area is a 176 px square centred on the 260 px circle: its corners are 124.5 px from the centre (radius 130).
+#define GRID_PAD_SIDES 42
+#define GRID_PAD_TOPBOTTOM 42
+#else
 #define GRID_PAD_SIDES 10
 #define GRID_PAD_TOPBOTTOM 24
+#endif
 #define GRID_EXTRA_BUFFER 20
 
 static EclipseData *s_data;

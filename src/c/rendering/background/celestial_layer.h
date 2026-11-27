@@ -20,6 +20,14 @@
 // scale, shared by every body drawn there (see celestial_layer.c).
 int16_t celestial_alt_to_y(int16_t alt_decideg, int16_t scale_max_decideg, int16_t canvas_h, int16_t radius);
 
+// Final screen position of a sky body. On round screens with the fisheye setting on, the rectangular sky is mapped
+// onto the disc (square-to-disc "elliptical grid" mapping in screen space) so nothing hides in the cut-off corners.
+#ifdef PBL_ROUND
+GPoint celestial_place(const EclipseData *d, GRect bounds, int16_t x, int16_t y);
+#else
+#define celestial_place(d, bounds, x, y) GPoint((x), (y))
+#endif
+
 typedef struct {
   GPoint sun_center;
   GPoint moon_center;

@@ -1,0 +1,22 @@
+{
+  "name": "sky-aurora-tromso",
+  "group": "sky",
+  "description": "Style 1 in Tromso at 23:00 in autumn with a strong aurora forecast (Kp 9).",
+  "exampleStyle": 1,
+  "settings": {
+    "CONFIG_AURORA_ENABLED": "true"
+  },
+  "dataset": "storm",
+  "data": {
+    "extra": {
+      "auroraKpX10": 90
+    }
+  },
+  "location": {
+    "lat": 69.6492,
+    "lon": 18.9553
+  },
+  "clock": {
+    "time": "23:00:00"
+  }
+}

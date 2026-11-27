@@ -1,0 +1,9 @@
+{
+  "name": "layout-night-bigdigital",
+  "group": "layouts",
+  "description": "Style 9 (big digital) at 23:30 with the night colour scheme.",
+  "exampleStyle": 9,
+  "clock": {
+    "time": "23:30:00"
+  }
+}

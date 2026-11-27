@@ -41,7 +41,7 @@ function setState(v) {
 
 function settingsAlreadySaved() {
   try {
-    return SAVED_PROBE_KEYS.some(function (k) { var v = localStorage.getItem(k); return v !== null && v !== undefined; });
+    return SAVED_PROBE_KEYS.some(function (k) { var v = settings.getRaw(k); return v !== null && v !== undefined; });
   } catch (e) { return true; } // cannot tell: leave everything alone
 }
 

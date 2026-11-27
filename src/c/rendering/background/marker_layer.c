@@ -33,28 +33,28 @@ static FGPoint marker_layer_point_on_ring_fp(FGPoint center, GRect screen, int32
   int32_t reach_fp = marker_reach_fp(screen, pct);
 
   FGPoint circle_pt = subpixel_fgpoint_new(
-    center.x + (int32_t)(((int64_t)reach_fp * sin_v) / TRIG_MAX_RATIO),
-    center.y - (int32_t)(((int64_t)reach_fp * cos_v) / TRIG_MAX_RATIO));
+    center.x + render_math_mul_q16(reach_fp, sin_v),
+    center.y - render_math_mul_q16(reach_fp, cos_v));
 
   if (eccentricity_pct == 0) return circle_pt;
 
   int16_t reach_max = marker_max(screen_hw, screen_hh);
-  int32_t rect_hw_fp = (int32_t)(((int64_t)reach_fp * screen_hw) / reach_max);
-  int32_t rect_hh_fp = (int32_t)(((int64_t)reach_fp * screen_hh) / reach_max);
+  int32_t rect_hw_fp = render_math_muldiv(reach_fp, screen_hw, reach_max);
+  int32_t rect_hh_fp = render_math_muldiv(reach_fp, screen_hh, reach_max);
 
   int32_t adx = sin_v < 0 ? -sin_v : sin_v;
   int32_t ady = cos_v < 0 ? -cos_v : cos_v;
-  int32_t t_x = (adx == 0) ? INT32_MAX : (int32_t)(((int64_t)rect_hw_fp * TRIG_MAX_RATIO) / adx);
-  int32_t t_y = (ady == 0) ? INT32_MAX : (int32_t)(((int64_t)rect_hh_fp * TRIG_MAX_RATIO) / ady);
+  int32_t t_x = (adx == 0) ? INT32_MAX : render_math_muldiv(rect_hw_fp, TRIG_MAX_RATIO, adx);
+  int32_t t_y = (ady == 0) ? INT32_MAX : render_math_muldiv(rect_hh_fp, TRIG_MAX_RATIO, ady);
   int32_t t = t_x < t_y ? t_x : t_y;
 
   FGPoint rect_pt = subpixel_fgpoint_new(
-    center.x + (int32_t)(((int64_t)t * sin_v) / TRIG_MAX_RATIO),
-    center.y - (int32_t)(((int64_t)t * cos_v) / TRIG_MAX_RATIO));
+    center.x + render_math_mul_q16(t, sin_v),
+    center.y - render_math_mul_q16(t, cos_v));
 
   FGPoint result;
-  result.x = circle_pt.x + (int32_t)(((int64_t)(rect_pt.x - circle_pt.x) * eccentricity_pct) / 100);
-  result.y = circle_pt.y + (int32_t)(((int64_t)(rect_pt.y - circle_pt.y) * eccentricity_pct) / 100);
+  result.x = circle_pt.x + render_math_muldiv(rect_pt.x - circle_pt.x, eccentricity_pct, 100);
+  result.y = circle_pt.y + render_math_muldiv(rect_pt.y - circle_pt.y, eccentricity_pct, 100);
   return result;
 }
 
@@ -80,18 +80,18 @@ static void draw_ring_mark_fp(GContext *ctx, FGPoint inner, FGPoint outer, int32
     return;
   }
 
-  int32_t inner_dx_w = (int32_t)(((int64_t)inner_half_thick_fp * cos_v) / TRIG_MAX_RATIO);
-  int32_t inner_dy_w = (int32_t)(((int64_t)inner_half_thick_fp * sin_v) / TRIG_MAX_RATIO);
-  int32_t outer_dx_w = (int32_t)(((int64_t)outer_half_thick_fp * cos_v) / TRIG_MAX_RATIO);
-  int32_t outer_dy_w = (int32_t)(((int64_t)outer_half_thick_fp * sin_v) / TRIG_MAX_RATIO);
+  int32_t inner_dx_w = render_math_mul_q16(inner_half_thick_fp, cos_v);
+  int32_t inner_dy_w = render_math_mul_q16(inner_half_thick_fp, sin_v);
+  int32_t outer_dx_w = render_math_mul_q16(outer_half_thick_fp, cos_v);
+  int32_t outer_dy_w = render_math_mul_q16(outer_half_thick_fp, sin_v);
 
   FGPoint a = inner, b = outer;
   if (style == 2 || style == 4) { // square/tapered caps -- extend each end along the same
                                     // radial direction outer sits on, by that end's own thickness
-    int32_t inner_ex = (int32_t)(((int64_t)inner_half_thick_fp * sin_v) / TRIG_MAX_RATIO);
-    int32_t inner_ey = (int32_t)(((int64_t)inner_half_thick_fp * cos_v) / TRIG_MAX_RATIO);
-    int32_t outer_ex = (int32_t)(((int64_t)outer_half_thick_fp * sin_v) / TRIG_MAX_RATIO);
-    int32_t outer_ey = (int32_t)(((int64_t)outer_half_thick_fp * cos_v) / TRIG_MAX_RATIO);
+    int32_t inner_ex = render_math_mul_q16(inner_half_thick_fp, sin_v);
+    int32_t inner_ey = render_math_mul_q16(inner_half_thick_fp, cos_v);
+    int32_t outer_ex = render_math_mul_q16(outer_half_thick_fp, sin_v);
+    int32_t outer_ey = render_math_mul_q16(outer_half_thick_fp, cos_v);
     a = subpixel_fgpoint_new(inner.x - inner_ex, inner.y + inner_ey);
     b = subpixel_fgpoint_new(outer.x + outer_ex, outer.y - outer_ey);
   }

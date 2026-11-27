@@ -1,0 +1,10 @@
+{
+  "name": "eclipse-before-start",
+  "group": "eclipse",
+  "description": "Style 1 on the eclipse day at 17:00: the eclipse has not started yet, the sky shows the track of the Sun and the Moon.",
+  "exampleStyle": 1,
+  "clock": {
+    "date": "2026-08-12",
+    "time": "17:00:00"
+  }
+}
