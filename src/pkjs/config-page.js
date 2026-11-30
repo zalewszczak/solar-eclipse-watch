@@ -25,7 +25,8 @@
  * what you see here is exactly what you'll get.
  */
 
-var APP_VERSION = "1.4.2-beta";
+// Kept in step with package.json by tests/pkjs/changelog.test.js (changelog.js's newest entry must equal it).
+var APP_VERSION = require('./data/changelog')[0].version + "-beta";
 
 // servicelog require removed here -- serviceStatusRowsHtml() (its
 // only user in this file) moved to config/config-debug.js, which
@@ -106,7 +107,7 @@ var MARKER_PREVIEW_IMAGES = require('./data/generated/marker-preview-images');
 // missing-or-not" story as MARKER_PREVIEW_IMAGES/EXAMPLE_STYLE_IMAGES
 // above and below.
 var HAND_STYLE_IMAGES = require('./data/generated/hand-style-images');
-var MARKER_PRESET_IMAGES = require('./data/generated/marker-preset-images');
+var MARKER_PRESET_IMAGES = require('./platform').shapeImages(require('./data/generated/marker-preset-images'));
 
 // Base64 data: URIs for the hand editor popup's own full-width
 // explainer diagram, one per HandConfig.style value (see
@@ -226,6 +227,7 @@ PRESETS_LOOKUPS.CORNER_CATEGORIES.forEach(function (cat) {
 // transport table (so "start from this content" can seed the composer --
 // see PRIMITIVE_TRANSPORT_SEQUENCES in the generated script below).
 var primitivePalette = primitiveDecomposeModule.PRIMITIVE_PALETTE;
+// (the palette is filtered per request in the generated script: see HR_PRIMITIVE_IDS below)
 var primitiveTransportSequences = primitiveDecomposeModule.PRIMITIVE_TRANSPORT_SEQUENCES;
 var primitiveTransportAux = primitiveDecomposeModule.PRIMITIVE_TRANSPORT_AUX;
 var primitiveTimezoneZones = primitiveDecomposeModule.TIMEZONE_ZONES;
@@ -368,6 +370,12 @@ function buildConfigHtml(current) {
   var digitalSidesHelpTextVal = digitalSidesHelpText(clockSidesAllowed, sidesWithSecondsTier(fontLookupEntry(clockFontId)));
   var cornerFontId = configState.cornerFontId;
   var cornerCategoriesForClient = configState.cornerCategoriesForClient;
+  // Pebble Round 2 has no heart-rate sensor: its primitives are left out of the composer palette there.
+  var paletteForClient = primitivePalette.map(function (g) {
+    return { group: g.group, items: g.items.filter(function (it) {
+      return !(current.platformRound && (it.id === primitiveIds.PRIM_HEART_RATE_ICON || it.id === primitiveIds.PRIM_HEART_RATE_VALUE));
+    }) };
+  });
   var exampleStylesButtonsHtml = configState.exampleStylesButtonsHtml;
   var markerStyleNum = configState.markerStyleNum;
   var isBitmapMarkerStyle = configState.isBitmapMarkerStyle;
@@ -977,8 +985,10 @@ configBattery.css(!current.liveMode) +
 // The box is a column flexbox; without this the overflow-hidden button group (min-height 0) is squashed to ~2px when the content is tall (custom builder open).
 '  #slotEditModal .modal-box > * { flex-shrink: 0; }' +
 // The live preview stays pinned to the top of the popup while the rest scrolls.
+'  .mode-btn-vertical:disabled { opacity: 0.4; cursor: not-allowed; }' +
 '  .slot-preview { flex: 0 0 auto; background: var(--card-bg); margin: 0 -16px 8px; padding: 0 16px 8px; border-bottom: 1px solid var(--border-light); }' +
 '  .slot-preview-canvas { display: block; width: 100%; height: 64px; border-radius: 10px; border: 1px solid var(--border); }' +
+(current.platformRound ? '  .slot-preview-canvas { width: 140px; height: 140px; margin: 0 auto; border-radius: 50%; }' : '') +
 '  .slot-preview-info { display: flex; gap: 12px; align-items: center; margin-top: 6px; font-size: 11px; color: var(--text-faint); }' +
 '  .slot-preview-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--border); vertical-align: -2px; margin-right: 4px; }' +
 '  .composer-row { display: flex; gap: 6px; margin-top: 8px; align-items: center; flex-wrap: wrap; }' +
@@ -1244,21 +1254,10 @@ configBattery.css(!current.liveMode) +
 '  #slotPickerDiagram.top-bar-mode .slot-digital-right2 { bottom: auto; top: 32px; }' +
 '  #slotPickerDiagram.top-bar-mode .slot-digital-right3 { bottom: auto; top: 4px; }' +
 '  #slotPickerDiagram.top-bar-mode .slot-digital-bottom { bottom: auto; top: 2px; }' +
-// Round: the diagram is a circle and the digital side columns become edge groups (see feature_layout.c): rows 1-2 are
-// the two-line left/right edges, row 3 is two lines on the screen edge opposite the clock, and the main complication
-// sits on the sky side of the clock (below it in Digital top, above it in Digital bar).
+// Round: the diagram is a circle; every button of a round layout is positioned inline by renderSlotPicker()
+// (ROUND_POS) because the layouts differ too much from the square ones to share positioning classes.
 '  #slotPickerDiagram.round-diagram { height: 240px; border-radius: 50%; }' +
-'  #slotPickerDiagram.round-diagram .slot-corner-tl, #slotPickerDiagram.round-diagram .slot-corner-tr, #slotPickerDiagram.round-diagram .slot-corner-bl, #slotPickerDiagram.round-diagram .slot-corner-br { display: none; }' +
-'  #slotPickerDiagram.round-diagram .slot-digital-left1 { left: 12px; right: auto; top: calc(50% - 15px); bottom: auto; transform: translateY(-50%); }' +
-'  #slotPickerDiagram.round-diagram .slot-digital-left2 { left: 12px; right: auto; top: calc(50% + 15px); bottom: auto; transform: translateY(-50%); }' +
-'  #slotPickerDiagram.round-diagram .slot-digital-right1 { right: 12px; left: auto; top: calc(50% - 15px); bottom: auto; transform: translateY(-50%); }' +
-'  #slotPickerDiagram.round-diagram .slot-digital-right2 { right: 12px; left: auto; top: calc(50% + 15px); bottom: auto; transform: translateY(-50%); }' +
-'  #slotPickerDiagram.round-diagram .slot-digital-left3 { left: 50%; right: auto; top: 34px; bottom: auto; transform: translateX(-50%); }' +
-'  #slotPickerDiagram.round-diagram .slot-digital-right3 { left: 50%; right: auto; top: 62px; bottom: auto; transform: translateX(-50%); }' +
-'  #slotPickerDiagram.round-diagram.top-bar-mode .slot-digital-left3 { top: auto; bottom: 62px; }' +
-'  #slotPickerDiagram.round-diagram.top-bar-mode .slot-digital-right3 { top: auto; bottom: 34px; }' +
-'  #slotPickerDiagram.round-diagram .slot-digital-bottom { top: calc(66.67% + 6px); bottom: auto; }' +
-'  #slotPickerDiagram.round-diagram.top-bar-mode .slot-digital-bottom { top: calc(33.33% - 32px); bottom: auto; }' +
+'  #slotPickerDiagram.round-diagram .slot-btn.round-placed { right: auto; bottom: auto; transform: translate(-50%, -50%); }' +
 '  #slotPickerDiagram.round-diagram #slotDiagramClockText { top: auto; bottom: 10px; }' +
 '  #slotPickerDiagram.round-diagram #slotDiagramClockTextTop { bottom: auto; top: 10px; }' +
 '</style></head>' +
@@ -1298,7 +1297,7 @@ configBattery.modalHtml() +
 '    <div class="about-info">' +
 '      <div class="about-info-row"><div class="about-info-label">Version</div><div class="about-info-value">' + APP_VERSION + '</div></div>' +
 '      <div class="about-info-row"><div class="about-info-label">Creator</div><div class="about-info-value">Łukasz Zalewski</div></div>' +
-'      <div class="about-info-row"><div class="about-info-label">Platform</div><div class="about-info-value">Pebble Time 2 / Emery</div></div>' +
+'      <div class="about-info-row"><div class="about-info-label">Platform</div><div class="about-info-value">' + require('./platform').label + '</div></div>' +
 '    </div>' +
 '    <div class="about-description">Find out more about the project on github, feel free to contribute as well.</div>' +
   '    <a class="about-source" href="#" onclick="event.preventDefault(); Pebble.openUrl(\'https://github.com/zalewszczak/solar-eclipse-watch\'); return false;">Source code on GitHub</a>' +
@@ -1992,14 +1991,13 @@ configPresetSchedule.modalHtml +
 
 '    <div class="subsection">' +
 '      <div class="field-label-row"><label>On shake animation</label><button type="button" class="help-btn" onclick="toggleHelp(\'help-shakeAnimMode\')">?</button></div>' +
-      verticalButtonGroupHtml('shakeAnimModeGroup', 'shakeAnimMode', [
-        { value: '0', label: 'Off' },
-        { value: '1', label: 'Smooth second hand' },
-        { value: '2', label: 'Planet seek' },
-        { value: '3', label: 'Both' }
-      ], current.shakeAnimMode || '0') +
+'    <div class="mode-btn-group-vertical" id="shakeAnimModeGroup">' +
+'      <button type="button" class="mode-btn-vertical" id="shakeAnimSmoothBtn" onclick="toggleShakeAnim(1)">Smooth second hand</button>' +
+'      <button type="button" class="mode-btn-vertical" id="shakeAnimSeekBtn" onclick="toggleShakeAnim(2)">Planet seek</button>' +
 '    </div>' +
-'    <div class="help" id="help-shakeAnimMode" style="display:none;">Choose what happens when you shake the watch.</div>' +
+'    <input type="hidden" id="shakeAnimMode" value="' + esc(String(parseInt(current.shakeAnimMode, 10) || 0)) + '">' +
+'    </div>' +
+'    <div class="help" id="help-shakeAnimMode" style="display:none;">Choose what happens when you shake the watch: either, both, or neither (tap an active button again to switch it off). The smooth second hand needs the Analog layout and is drawn only while the animation runs, even if "draw second hand" is off.</div>' +
 '    <div class="checkbox-row subsection">' +
 '      <input type="checkbox" id="shakeHandsTranslucent" ' + (current.shakeHandsTranslucent ? 'checked' : '') + ' onchange="updatePreview(); try { refreshAllSectionSubheaders(); } catch (e) {}">' +
 '      <label for="shakeHandsTranslucent" style="margin:0;">Semi-transparent hands on shake</label>' +
@@ -2727,7 +2725,7 @@ fontManagerSource +
 'function secondsAvailableForDigital(fontId, digitalSidesVal) {' +
 '  var tier = sidesWithSecondsTier(fontLookupEntry(fontId));' +
 '  if (tier === -1) return false;' +
-'  if (tier === 2 || IS_ROUND) return true;' + // round: the side groups are on the screen edges, not beside the clock
+'  if (tier === 2) return true;' +
 
 '  if (tier === 1) return !digitalSidesVal || digitalSidesVal !== "both";' +
 '  return !digitalSidesVal || digitalSidesVal === "none";' +
@@ -3101,6 +3099,7 @@ fontManagerSource +
 '    if (isBigDigitalNow) {' +
 '      if (!fontFlag(f.bigDigital)) return;' + // this one picker mode: only Big Digital's own styles
 '    } else if (isGridNow) {' +
+'      if (!showIncompatible && !fontFlag(f.small) && f.id !== currentId) return;' + // "Show incompatible fonts" off (default): hide fonts marked small:false unless it is the selected one (the Grid branch used to skip this check)
 '      if (!fontFlag(f.grid)) return;' + // Grid: only fonts flagged compatible with its 4x4 single-character cells -- operates solely on this flag, independent of mainClock, so grid-only fonts (no mainClock flag) are still offered
 '    } else {' +
 '      if (fontFlag(f.bigDigital)) return;' + // every other picker/mode: never offer a Big Digital style
@@ -3159,6 +3158,7 @@ require('./config/config-preview') +
 '  var isBigDigital = styleVal === "bigDigital";' +
 '  document.getElementById("digitalOnlySettings").style.display = !isAnalog ? "block" : "none";' +
 '  document.getElementById("bigAnalogSettings").style.display = isAnalog ? "block" : "none";' +
+'  if (typeof updateShakeAnimUi === "function") updateShakeAnimUi();' +
 '  document.getElementById("bigDigitalTransparentRow").style.display = isBigDigital ? "" : "none";' +
 // Keep one remembered font for Big Digital and another for the normal
 // digital layouts. Switching the layout should restore that context's
@@ -3228,7 +3228,7 @@ require('./config/config-preview') +
 '  var opt = fontSel.options[fontSel.selectedIndex];' +
 '  var raw = opt.getAttribute("data-sides-allowed");' +
 '  var val = parseInt(raw, 10);' +
-'  return (IS_ROUND || isNaN(val)) ? 2 : val;' +
+'  return isNaN(val) ? 2 : val;' +
 '}' +
 // Now takes an explicit message so it can explain EITHER of two
 // different limits with the same one tooltip element: the sidesAllowed
@@ -3358,7 +3358,7 @@ require('./config/config-preview') +
 // Phase 9 composer: the palette (grouped, for the reference list) and a
 // flat id->label lookup (for rendering arbitrary typed IDs), same
 // serialize-the-canonical-table pattern as everything else on this page.
-'var PRIMITIVE_PALETTE = ' + JSON.stringify(primitivePalette) + ';' +
+'var PRIMITIVE_PALETTE = ' + JSON.stringify(paletteForClient) + ';' +
 'var PRIMITIVE_LABEL_BY_ID = {};' +
 'PRIMITIVE_PALETTE.forEach(function (g) { g.items.forEach(function (it) { PRIMITIVE_LABEL_BY_ID[it.id] = it.label; }); });' +
 'PRIMITIVE_LABEL_BY_ID[' + primitiveIds.PRIM_LABEL_HIGH_PREFIX + '] = "\\"H\\" label"; PRIMITIVE_LABEL_BY_ID[' + primitiveIds.PRIM_LABEL_LOW_PREFIX + '] = "\\"L\\" label";' +
@@ -3449,10 +3449,10 @@ configPlugins.pluginScript(current, require('./platform').suffix) +
 '  return html;' +
 '}' +
 'var SLOT_DEFS = {' +
-'  cornerTL: { contentId: "cornerTL", colorId: "cornerTLColor", btnId: "slotBtn-cornerTL", label: "Top-left", avail: function (a) { return !a.cornersGrayed; } },' +
-'  cornerTR: { contentId: "cornerTR", colorId: "cornerTRColor", btnId: "slotBtn-cornerTR", label: "Top-right", avail: function (a) { return !a.cornersGrayed; } },' +
-'  cornerBL: { contentId: "cornerBL", colorId: "cornerBLColor", btnId: "slotBtn-cornerBL", label: "Bottom-left", avail: function (a) { return !a.cornersGrayed; } },' +
-'  cornerBR: { contentId: "cornerBR", colorId: "cornerBRColor", btnId: "slotBtn-cornerBR", label: "Bottom-right", avail: function (a) { return !a.cornersGrayed; } },' +
+'  cornerTL: { contentId: "cornerTL", colorId: "cornerTLColor", btnId: "slotBtn-cornerTL", label: "Top-left", avail: function (a) { return !a.cornersGrayed && a.cornerLeftOk !== false; } },' +
+'  cornerTR: { contentId: "cornerTR", colorId: "cornerTRColor", btnId: "slotBtn-cornerTR", label: "Top-right", avail: function (a) { return !a.cornersGrayed && a.cornerRightOk !== false; } },' +
+'  cornerBL: { contentId: "cornerBL", colorId: "cornerBLColor", btnId: "slotBtn-cornerBL", label: "Bottom-left", avail: function (a) { return !a.cornersGrayed && a.cornerLeftOk !== false; } },' +
+'  cornerBR: { contentId: "cornerBR", colorId: "cornerBRColor", btnId: "slotBtn-cornerBR", label: "Bottom-right", avail: function (a) { return !a.cornersGrayed && a.cornerRightOk !== false; } },' +
   // upperMiddleLine1/bottomMiddleLine1 are shared by analog's upper/lower
   // pair and Big Digital's single top-center/bottom-center features. Grid
   // does not use these two center slots, but the underlying content/color
@@ -3476,11 +3476,11 @@ configPlugins.pluginScript(current, require('./platform').suffix) +
   // its own. "digital" here means Digital Bar/Top specifically -- NOT
   // Big Digital or Grid (their own single top/bottom feature is the
   // "center"-context upperMiddleLine1/bottomMiddleLine1 pair above).
-'  digitalLeft1: { contentId: "middleLeftLine1Content", colorId: "middleLeftLine1Color", btnId: "slotBtn-digitalLeft1", label: "Left side, row 1 (top)", contexts: ["digital"], avail: function (a) { return a.digitalLeft; } },' +
-'  digitalLeft2: { contentId: "middleLeftLine2Content", colorId: "middleLeftLine2Color", btnId: "slotBtn-digitalLeft2", label: "Left side, row 2", contexts: ["digital"], avail: function (a) { return a.digitalLeft; } },' +
+'  digitalLeft1: { contentId: "middleLeftLine1Content", colorId: "middleLeftLine1Color", btnId: "slotBtn-digitalLeft1", label: "Left side, row 1 (top)", contexts: ["digital"], avail: function (a) { return a.digitalLeft || a.roundEdges; } },' +
+'  digitalLeft2: { contentId: "middleLeftLine2Content", colorId: "middleLeftLine2Color", btnId: "slotBtn-digitalLeft2", label: "Left side, row 2", contexts: ["digital"], avail: function (a) { return a.digitalLeft || a.roundEdges; } },' +
 '  digitalLeft3: { contentId: "upperMiddleLine1Content", colorId: "upperMiddleLine1Color", btnId: "slotBtn-digitalLeft3", label: "Left side, row 3 (bottom)", contexts: ["digital"], avail: function (a) { return a.digitalBottomRow; } },' +
-'  digitalRight1: { contentId: "middleRightLine1Content", colorId: "middleRightLine1Color", btnId: "slotBtn-digitalRight1", label: "Right side, row 1 (top)", contexts: ["digital"], avail: function (a) { return a.digitalRight; } },' +
-'  digitalRight2: { contentId: "middleRightLine2Content", colorId: "middleRightLine2Color", btnId: "slotBtn-digitalRight2", label: "Right side, row 2", contexts: ["digital"], avail: function (a) { return a.digitalRight; } },' +
+'  digitalRight1: { contentId: "middleRightLine1Content", colorId: "middleRightLine1Color", btnId: "slotBtn-digitalRight1", label: "Right side, row 1 (top)", contexts: ["digital"], avail: function (a) { return a.digitalRight || a.roundEdges; } },' +
+'  digitalRight2: { contentId: "middleRightLine2Content", colorId: "middleRightLine2Color", btnId: "slotBtn-digitalRight2", label: "Right side, row 2", contexts: ["digital"], avail: function (a) { return a.digitalRight || a.roundEdges; } },' +
 '  digitalRight3: { contentId: "upperMiddleLine2Content", colorId: "upperMiddleLine2Color", btnId: "slotBtn-digitalRight3", label: "Right side, row 3 (bottom)", contexts: ["digital"], avail: function (a) { return a.digitalBottomRow; } },' +
 '  digitalBottom: { contentId: "bottomMiddleLine1Content", colorId: "bottomMiddleLine1Color", btnId: "slotBtn-digitalBottom", label: "Bottom complication", contexts: ["digital"], avail: function () { return true; } }' +
 '};' +
@@ -3547,7 +3547,13 @@ configPlugins.pluginScript(current, require('./platform').suffix) +
 // picker buttons are shown as unavailable there.
 '    avail.upper = avail.bottom = !isGrid;' +
 '  }' +
-'  if (IS_ROUND) avail.cornersGrayed = true;' + // a round screen has no corners
+// Round: the left/right edge groups and the upper/bottom edge lines exist in every layout, and "Side complications"
+// only drives the four corner slots of Digital top/bar (see feature_layout.c).
+'  if (IS_ROUND && !isAnalog) {' +
+'    avail.roundEdges = true; avail.upper = avail.bottom = true;' +
+'    avail.digitalBottomRow = isTopCenterOnly;' + // upper lines 1-2 are used by Grid and Big Digital only
+'    if (!isTopCenterOnly) { avail.cornerLeftOk = avail.digitalLeft; avail.cornerRightOk = avail.digitalRight; }' +
+'  }' +
 '  return avail;' +
 '}' +
 // Updates each slot button\'s label (its example preview value, "OFF",
@@ -3565,6 +3571,25 @@ configPlugins.pluginScript(current, require('./platform').suffix) +
 '  if (chips && chips.length) return chips.map(function (c) { return (c.kind === "icon" && c.text !== "LOGO") ? "(i)" : c.text; }).join("");' +
 '  return slotIconLabels(CORNER_PREVIEW_LABELS[idNum] || "");' +
 '}' +
+'var ROUND_EDGES = ["digitalLeft1", "digitalLeft2", "digitalRight1", "digitalRight2"];' +
+'var ROUND_SHOW = {' +
+'  grid: ["upperMiddleLine1", "upperMiddleLine2", "bottomMiddleLine1", "bottomMiddleLine2"].concat(ROUND_EDGES),' +
+'  bigdigital: ["upperMiddleLine1", "upperMiddleLine2", "cornerTL", "cornerBL", "bottomMiddleLine1", "bottomMiddleLine2"].concat(ROUND_EDGES),' +
+'  top: ["digitalBottom", "bottomMiddleLine2", "cornerTL", "cornerTR", "cornerBL", "cornerBR"].concat(ROUND_EDGES),' +
+'  bar: ["digitalBottom", "bottomMiddleLine2", "cornerTL", "cornerTR", "cornerBL", "cornerBR"].concat(ROUND_EDGES)' +
+'};' +
+// Button centres in % of the circular diagram (schematic, in the spirit of feature_layout.c's round block).
+'var ROUND_POS = {' +
+'  analog: { cornerTL: [20, 21], cornerTR: [80, 21], cornerBL: [20, 79], cornerBR: [80, 79] },' +
+'  grid: { upperMiddleLine1: [50, 9], upperMiddleLine2: [50, 20], bottomMiddleLine1: [50, 80], bottomMiddleLine2: [50, 91],' +
+'    digitalLeft1: [14, 44], digitalLeft2: [14, 56], digitalRight1: [86, 44], digitalRight2: [86, 56] },' +
+'  bigdigital: { upperMiddleLine1: [50, 7], upperMiddleLine2: [50, 17], cornerTL: [50, 27], cornerBL: [50, 73], bottomMiddleLine1: [50, 83], bottomMiddleLine2: [50, 93],' +
+'    digitalLeft1: [13, 44], digitalLeft2: [13, 56], digitalRight1: [87, 44], digitalRight2: [87, 56] },' +
+'  top: { bottomMiddleLine2: [50, 7], digitalBottom: [50, 36], cornerTL: [17, 19], cornerBL: [14, 29], cornerTR: [83, 19], cornerBR: [86, 29],' +
+'    digitalLeft1: [12, 52], digitalLeft2: [12, 63], digitalRight1: [88, 52], digitalRight2: [88, 63] },' +
+'  bar: { digitalBottom: [50, 63], bottomMiddleLine2: [50, 93], cornerTL: [17, 71], cornerBL: [14, 82], cornerTR: [83, 71], cornerBR: [86, 82],' +
+'    digitalLeft1: [12, 36], digitalLeft2: [12, 47], digitalRight1: [88, 36], digitalRight2: [88, 47] }' +
+'};' +
 'function renderSlotPicker() {' +
 '  var avail = computeSlotAvailability();' +
 '  var styleValNow = document.getElementById("bottomStyleValue").value;' +
@@ -3575,6 +3600,7 @@ configPlugins.pluginScript(current, require('./platform').suffix) +
 '  var isCenterMode = isBigDigitalMode || isGridMode;' +
 '  var isDigitalBarMode = !isAnalogMode && !isDigitalTopMode && !isCenterMode;' +
 '  var mode = isAnalogMode ? "analog" : (isCenterMode ? "center" : "digital");' +
+'  var rmode = isAnalogMode ? "analog" : (isGridMode ? "grid" : (isBigDigitalMode ? "bigdigital" : (isDigitalTopMode ? "top" : "bar")));' +
 '  document.getElementById("slotDiagramClockBar").style.display = isDigitalBarMode ? "block" : "none";' +
 '  document.getElementById("slotDiagramClockBarTop").style.display = isDigitalTopMode ? "block" : "none";' +
 '  document.getElementById("slotDiagramBigDigital").style.display = isBigDigitalMode ? "flex" : "none";' +
@@ -3595,7 +3621,12 @@ configPlugins.pluginScript(current, require('./platform').suffix) +
     // context's own button is ever relevant, so every other one is
     // fully hidden here rather than shown as a "N/A" placeholder over a
     // spot that context doesn't even use.
-'    if (def.contexts && def.contexts.indexOf(mode) === -1) {' +
+'    var rpos = IS_ROUND ? (ROUND_POS[rmode] || {})[key] : null;' +
+'    btn.classList.toggle("round-placed", !!rpos);' +
+'    btn.style.left = rpos ? rpos[0] + "%" : ""; btn.style.top = rpos ? rpos[1] + "%" : "";' +
+'    var hiddenHere = (IS_ROUND && rmode !== "analog") ? (ROUND_SHOW[rmode].indexOf(key) === -1)' +
+'      : (def.contexts && def.contexts.indexOf(mode) === -1);' +
+'    if (hiddenHere) {' +
 '      btn.style.display = "none";' +
 '      continue;' +
 '    }' +
@@ -3703,10 +3734,18 @@ configPlugins.pluginScript(current, require('./platform').suffix) +
 // outside the box) leaves the slot exactly as it was.
 // Round digital layouts re-use the side-column slots as edge groups, so their names change (feature_layout.c).
 'function slotLabel(slotKey, def) {' +
-'  if (!IS_ROUND || def.contexts.indexOf("digital") === -1) return def.label;' +
-'  var outer = document.getElementById("bottomStyleValue").value === "digitalTop" ? "Bottom" : "Top";' +
-'  var names = { digitalLeft1: "Left edge, line 1 (top)", digitalLeft2: "Left edge, line 2", digitalRight1: "Right edge, line 1 (top)", digitalRight2: "Right edge, line 2",' +
-'    digitalLeft3: outer + " edge, line 1", digitalRight3: outer + " edge, line 2", digitalBottom: "Complication next to the clock" };' +
+'  if (!IS_ROUND) return def.label;' +
+'  var st = document.getElementById("bottomStyleValue").value;' +
+'  if (st === "analog") return def.label;' +
+'  var topMode = st === "digitalTop";' +
+'  var names = { digitalLeft1: "Left edge, line 1", digitalLeft2: "Left edge, line 2", digitalRight1: "Right edge, line 1", digitalRight2: "Right edge, line 2" };' +
+'  if (st === "bigDigital") { names.cornerTL = "Top, line 3"; names.cornerBL = "Bottom, line 3 (innermost)"; }' +
+'  else if (st !== "grid") {' +
+'    names.digitalBottom = topMode ? "Complication below the clock" : "Complication above the clock";' +
+'    names.bottomMiddleLine2 = topMode ? "Complication above the clock (screen edge)" : "Complication below the clock (screen edge)";' +
+'    names.cornerTL = "Left side, upper (Side complications)"; names.cornerBL = "Left side, lower (Side complications)";' +
+'    names.cornerTR = "Right side, upper (Side complications)"; names.cornerBR = "Right side, lower (Side complications)";' +
+'  }' +
 '  return names[slotKey] || def.label;' +
 '}' +
 'function openSlotEditor(slotKey) {' +
@@ -4386,11 +4425,13 @@ configPlugins.pluginScript(current, require('./platform').suffix) +
 '  var val = document.getElementById("bigAnalogMarkerStyle").value;' +
 '  var bmp = MARKER_BITMAP_STYLES.filter(function (s) { return s.value === val; })[0];' +
 '  var img = null, isBitmap = false;' +
-'  if (bmp) { img = MARKER_PREVIEW_IMAGES[val]; isBitmap = true; }' +
+'  if (bmp) { img = MARKER_PREVIEW_IMAGES[val]; }' +
 '  else {' +
 '    var preset = MARKER_PRESET_STYLES.filter(function (s) { return s.value === val; })[0];' +
 '    if (preset) img = MARKER_PRESET_IMAGES[preset.image];' +
 '  }' +
+// Every indices thumbnail (bitmap styles and the ring presets alike) is a white mask: invert it in day mode.
+'  isBitmap = true;' +
 '  setPreviewThumbnail("subsecpreview-indices", img ? (\'<img class="\' + (isBitmap ? "bitmap-marker-img" : "") + \'" src="\' + img + \'" alt="">\') : "");' +
 '  var title = MARKER_STYLE_TITLES.hasOwnProperty(val) ? MARKER_STYLE_TITLES[val] : "Custom";' +
 '  setSubsubheaderText("indices", val === "0" ? "No indices" : title + " indices");' +
@@ -4450,7 +4491,7 @@ configPlugins.pluginScript(current, require('./platform').suffix) +
 '  MARKER_PRESET_STYLES.forEach(function (s) {' +
 '    var img = MARKER_PRESET_IMAGES[s.image];' +
 '    html += \'<button type="button" class="style-picker-btn" onclick="chooseMarkerStyle(\\\'\' + s.value + \'\\\')">\' +' +
-'      (img ? \'<img src="\' + img + \'" alt="\' + s.title + \'">\' : \'<span class="style-picker-btn-empty">\' + s.title + "</span>") +' +
+'      (img ? \'<img class="bitmap-marker-img" src="\' + img + \'" alt="\' + s.title + \'">\' : \'<span class="style-picker-btn-empty">\' + s.title + "</span>") +' +
 '      \'<span class="style-picker-btn-cap">\' + s.title + "</span></button>";' +
 '  });' +
 '  grid.innerHTML = html;' +
@@ -4551,7 +4592,7 @@ configPlugins.pluginScript(current, require('./platform').suffix) +
 '  var shAngleOut = document.getElementById("shadowAngleVal");' +
 '  if (shAngleOut) shAngleOut.textContent = document.getElementById("shadowAngle").value + "\u00b0";' +
 '  selectVerticalOption("bgAnimModeGroup", "bgAnimMode", document.getElementById("bgAnimMode").value);' +
-'  selectVerticalOption("shakeAnimModeGroup", "shakeAnimMode", document.getElementById("shakeAnimMode").value);' +
+'  updateShakeAnimUi();' +
 '  selectVerticalOption("btLostVibeGroup", "btLostVibe", document.getElementById("btLostVibe").value);' +
 '  onBottomStyleChange();' +
 '  onMarkerStyleChange();' +
@@ -5127,6 +5168,34 @@ configPresetSchedule.clientJs(current.scheduleKnownIds) +
 // corrects the hidden field itself to the fallback value, not just
 // the highlighted button, so a subsequent Save persists the sane
 // fallback rather than the original invalid string.
+// "On shake animation" is a multi-choice picker over a bitmask (1 = smooth second hand, 2 = planet seek;
+// neither = off, both = 3), so the watch's 0-3 mode values are unchanged. The smooth hand and the
+// semi-transparent hands only exist on the Analog layout.
+'function toggleShakeAnim(bit) {' +
+'  var el = document.getElementById("shakeAnimMode");' +
+'  var v = (parseInt(el.value, 10) || 0) ^ bit;' +
+'  el.value = String(v);' +
+'  updateShakeAnimUi();' +
+'  try { refreshAllSectionSubheaders(); } catch (e) {}' +
+'}' +
+'function updateShakeAnimUi() {' +
+'  var el = document.getElementById("shakeAnimMode");' +
+'  if (!el) return;' +
+'  var hasHands = document.getElementById("bottomStyleValue").value === "analog";' +
+'  var v = (parseInt(el.value, 10) || 0) & 3;' +
+'  if (!hasHands) v &= ~1;' +
+'  el.value = String(v);' +
+'  var smooth = document.getElementById("shakeAnimSmoothBtn"), seek = document.getElementById("shakeAnimSeekBtn");' +
+'  smooth.disabled = !hasHands;' +
+'  smooth.className = "mode-btn-vertical" + ((v & 1) ? " active" : "");' +
+'  seek.className = "mode-btn-vertical" + ((v & 2) ? " active" : "");' +
+'  var tr = document.getElementById("shakeHandsTranslucent");' +
+'  if (tr) {' +
+'    tr.disabled = !hasHands;' +
+'    var row = tr.parentNode; if (row) row.style.opacity = hasHands ? "" : "0.45";' +
+'  }' +
+'  updatePreview();' +
+'}' +
 'function selectVerticalOption(groupId, hiddenId, val) {' +
 '  var buttons = document.getElementById(groupId).getElementsByClassName("mode-btn-vertical");' +
 '  var matched = false;' +
@@ -5794,17 +5863,22 @@ require('./config/config-runtime') +
 '    return usable && (val(id) !== 0 || hasCustom(id));' +
 '  }' +
 '  var count = 0;' +
+'  var styleNow = document.getElementById("bottomStyleValue").value;' +
+'  var cornerIds = ["cornerTL", "cornerTR", "cornerBL", "cornerBR"];' +
+'  if (IS_ROUND && styleNow === "grid") cornerIds = [];' +
+'  else if (IS_ROUND && styleNow === "bigDigital") cornerIds = ["cornerTL", "cornerBL"];' +
+'  else if (IS_ROUND && !isAnalogNow) cornerIds = cornerIds.filter(function (id) { return (id.charAt(id.length - 1) === "L") ? avail.cornerLeftOk : avail.cornerRightOk; });' +
 '  if (!avail.cornersGrayed) {' +
-'    ["cornerTL", "cornerTR", "cornerBL", "cornerBR"].forEach(function (id) { if (val(id) !== 0 || hasCustom(id)) count++; });' +
+'    cornerIds.forEach(function (id) { if (val(id) !== 0 || hasCustom(id)) count++; });' +
 '  }' +
 '  if (edgeActive("upperMiddleLine1Content", avail.upper, avail.digitalBottomRow)) count++;' +
 '  if (edgeActive("upperMiddleLine2Content", avail.upper, avail.digitalBottomRow)) count++;' +
 '  if (edgeActive("bottomMiddleLine1Content", avail.bottom, true)) count++;' +
-'  if (edgeActive("bottomMiddleLine2Content", avail.bottom, false)) count++;' +
-'  if (edgeActive("middleLeftLine1Content", avail.left, avail.digitalLeft)) count++;' +
-'  if (edgeActive("middleLeftLine2Content", avail.left, avail.digitalLeft)) count++;' +
-'  if (edgeActive("middleRightLine1Content", avail.right, avail.digitalRight)) count++;' +
-'  if (edgeActive("middleRightLine2Content", avail.right, avail.digitalRight)) count++;' +
+'  if (edgeActive("bottomMiddleLine2Content", avail.bottom, IS_ROUND)) count++;' +
+'  if (edgeActive("middleLeftLine1Content", avail.left, avail.digitalLeft || avail.roundEdges)) count++;' +
+'  if (edgeActive("middleLeftLine2Content", avail.left, avail.digitalLeft || avail.roundEdges)) count++;' +
+'  if (edgeActive("middleRightLine1Content", avail.right, avail.digitalRight || avail.roundEdges)) count++;' +
+'  if (edgeActive("middleRightLine2Content", avail.right, avail.digitalRight || avail.roundEdges)) count++;' +
 '  return count;' +
 '}' +
 'function computeFeaturesSubheader() {' +

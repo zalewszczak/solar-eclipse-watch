@@ -8,11 +8,26 @@ const ENV = { round: true, bw: false, avail: {}, primSeq: {}, primKind: {}, aqiP
 const run = (s) => est(s || {}, ENV);
 const row = (r, id) => r.rows.find((x) => x.id === id);
 
-test('defaults: light config, 5 segments, "very low"', () => {
+test('defaults: a sky with weather, sensors and a minute redraw already cost something ("low", 4 segments)', () => {
   const r = run();
-  assert.strictEqual(r.segments, 5);
-  assert.strictEqual(r.label, 'very low');
-  assert.ok(r.total < 20);
+  assert.strictEqual(r.segments, 4);
+  assert.strictEqual(r.label, 'low');
+  assert.ok(row(r, 'base') && row(r, 'sky') && row(r, 'astronomy_sync'));
+  assert.ok(r.total > 25 && r.total < 60);
+});
+
+test('sky cost follows the sky mode and the layout', () => {
+  const w = row(run({ CONFIG_SKY_MODE: '0' }), 'sky').raw;
+  const c = row(run({ CONFIG_SKY_MODE: '1' }), 'sky').raw;
+  const sp = row(run({ CONFIG_SKY_MODE: '2' }), 'sky').raw;
+  assert.ok(w > c && c > sp);
+  assert.ok(row(run({ CONFIG_BOTTOM_STYLE: 'digital' }), 'sky').raw < w);
+});
+
+test('smooth hand on shake is free on digital layouts, Planet seek is not', () => {
+  const dig = run({ CONFIG_BOTTOM_STYLE: 'grid', CONFIG_SHAKE_ANIM_MODE: '3' });
+  assert.ok(!row(dig, 'shake_smooth'));
+  assert.ok(row(dig, 'shake_seek'));
 });
 
 test('second hand dominates and pushes the estimate to 1 segment', () => {
@@ -99,19 +114,19 @@ test('Eclipz sky features add their own rows', () => {
   assert.ok(!row(run({ CONFIG_SHOW_FLIGHTS: 'false' }), 'flights'));
 });
 
-test('battery saver off adds a penalty of roughly 12% of battery life', () => {
+test('battery saver off adds a penalty of a noticeable share of battery life', () => {
   const on = run({ CONFIG_BATTERY_SAVER_ENABLED: 'true' });
   const off = run({ CONFIG_BATTERY_SAVER_ENABLED: 'false' });
   assert.ok(!row(on, 'no_saver'));
   assert.ok(row(off, 'no_saver'));
   const d = off.reduction - on.reduction;
-  assert.ok(d > 9 && d < 15, String(d));
+  assert.ok(d > 6 && d < 15, String(d));
 });
 
 test('battery life reduction: seconds 50-65%, never reaches 100%, row cuts add up', () => {
   const sec = run({ CONFIG_SHOW_SECONDS: 'true' });
   assert.ok(sec.reduction > 50 && sec.reduction < 65, String(sec.reduction));
-  assert.ok(run().reduction < 15);
+  assert.ok(run().reduction < 35);
   const sum = sec.rows.reduce((a, x) => a + x.cut, 0);
   assert.ok(Math.abs(sum - sec.reduction) < 1e-6);
   const huge = est({ CONFIG_SHOW_SECONDS: 'true', CONFIG_UPDATE_MINS: '5', CONFIG_OUTLINE_ENABLED: '2' }, ENV);

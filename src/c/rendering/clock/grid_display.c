@@ -2,6 +2,7 @@
 #include "../../fonts/font_lookup.h"
 #include "../../data/eclipse_ui.h"
 #include "../../features/feature_rules.h"
+#include "../../features/feature_render.h"
 
 #define GRID_SIZE 4
 #define GRID_CELLS (GRID_SIZE * GRID_SIZE)
@@ -20,6 +21,21 @@ static Layer *s_panel_layer;
 static TextLayer *s_cells[GRID_CELLS];
 static char s_cell_text[GRID_CELLS][2]; // 1 char + NUL; TextLayer keeps a pointer, not a copy
 static FontSlot s_font_slot = FONT_SLOT_EMPTY;
+static GFont s_font;
+static GColor s_main_color;
+
+// The panel is drawn before its children, so the outline of every character is painted here, and the TextLayers
+// on top draw the characters themselves (no extra layers).
+static void grid_panel_update_proc(Layer *layer, GContext *ctx) {
+  (void)layer;
+  if (!s_data || !s_data->outline_style || !s_font) return;
+  for (int i = 0; i < GRID_CELLS; i++) {
+    if (!s_cells[i] || s_cell_text[i][0] == ' ' || s_cell_text[i][0] == '\0') continue;
+    GRect f = layer_get_frame(text_layer_get_layer(s_cells[i]));
+    feature_render_draw_text_outline_only(ctx, s_cell_text[i], s_font, GRect(0 + f.origin.x, f.origin.y, f.size.w, f.size.h),
+                                          GTextOverflowModeFill, GTextAlignmentCenter, s_main_color, s_data->outline_style);
+  }
+}
 static int16_t s_grid_x0, s_grid_y0, s_cell_w, s_cell_h;
 
 static const char *ordinal_suffix(int day) {
@@ -82,11 +98,14 @@ void grid_display_refresh(void) {
   for (int i = 0; i < GRID_CELLS; i++) {
     text_layer_set_text_color(s_cells[i], main_color);
   }
+  s_main_color = main_color;
+  if (s_panel_layer) layer_mark_dirty(s_panel_layer);
 }
 
 void grid_display_apply_font(void) {
   if (!s_data) return;
   GFont font = font_lookup_resolve(&s_font_slot, s_data->clock_font);
+  s_font = font;
   // Same technique as clock_display.c's own digital clock: a fixed
   // per-cell box tall enough for the tallest font would leave every
   // shorter font sitting high in its cell (Pebble draws text top-aligned
@@ -112,6 +131,7 @@ void grid_display_init(EclipseData *data) {
 
 void grid_display_deinit(void) {
   font_lookup_release(&s_font_slot);
+  s_font = NULL;
   s_data = NULL;
 }
 
@@ -122,6 +142,7 @@ Layer *grid_display_panel_layer(void) {
 void grid_display_create_panel(Layer *parent, GRect frame) {
   s_panel_layer = layer_create(frame);
   layer_add_child(parent, s_panel_layer);
+  layer_set_update_proc(s_panel_layer, grid_panel_update_proc);
 
   int16_t grid_w = frame.size.w - 2 * GRID_PAD_SIDES;
   int16_t grid_h = frame.size.h - 2 * GRID_PAD_TOPBOTTOM;

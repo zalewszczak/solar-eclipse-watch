@@ -132,7 +132,7 @@ function sidesWithSecondsTier(fontEntry) {
 function secondsAvailableForDigital(fontEntry, digitalSidesVal) {
   var tier = sidesWithSecondsTier(fontEntry);
   if (tier === -1) return false;
-  if (tier === 2 || require('../platform').round) return true; // round: side groups are on the screen edges
+  if (tier === 2) return true;
   if (tier === 1) return !digitalSidesVal || digitalSidesVal !== 'both';
   return !digitalSidesVal || digitalSidesVal === 'none';
 }

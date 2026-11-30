@@ -74,7 +74,7 @@ function deriveConfigState(current) {
   // secondsAvailableForDigital() for why: a quoted-string sidesAllowed
   // value would otherwise silently be treated as absent.
   var clockSidesAllowedRaw = parseInt(fontLookupEntry(clockFontId).sidesAllowed, 10);
-  var clockSidesAllowed = (current.platformRound || isNaN(clockSidesAllowedRaw)) ? 2 : clockSidesAllowedRaw; // round: side groups sit on the screen edges
+  var clockSidesAllowed = isNaN(clockSidesAllowedRaw) ? 2 : clockSidesAllowedRaw;
   var clockFontIsWide = clockSidesAllowed === 0;
   var digitalSidesPreferredVal = current.digitalSidesPreferred || current.digitalSides || 'none';
   // The user's actual preference (digitalSidesPreferredVal, persisted
@@ -116,9 +116,13 @@ function deriveConfigState(current) {
   // version was: id 84 ("Aurora Kp index") only present when auroras
   // are actually on -- onAuroraEnabledChange() handles adding/removing
   // it live client-side if that checkbox changes without a reload.
+  // Pebble Round 2 (gabbro) has no heart-rate sensor: its two heart-rate contents (1, 100) are hidden there.
+  var HR_CONTENT_IDS = [1, 100];
   var cornerCategoriesForClient = CORNER_CATEGORIES.map(function (cat) {
-    if (cat.id !== 'astro' || current.auroraEnabled) return cat;
-    return { id: cat.id, label: cat.label, icon: cat.icon, items: cat.items.filter(function (it) { return it.id !== 84; }) };
+    var items = cat.items;
+    if (cat.id === 'astro' && !current.auroraEnabled) items = items.filter(function (it) { return it.id !== 84; });
+    if (current.platformRound) items = items.filter(function (it) { return HR_CONTENT_IDS.indexOf(it.id) === -1; });
+    return items === cat.items ? cat : { id: cat.id, label: cat.label, icon: cat.icon, items: items };
   });
 
   // One <button> per example-style slot (see EXAMPLE_STYLE_COUNT's own
@@ -168,7 +172,7 @@ function deriveConfigState(current) {
       edgeAvail = { upper: true, bottom: bitmapCornerOverride, left: bitmapCornerOverride, right: bitmapCornerOverride, cornersGrayed: !bitmapCornerOverride };
     }
   }
-  if (current.platformRound) edgeAvail.cornersGrayed = true; // a round screen has no corners
+  if (current.platformRound && isAnalog) edgeAvail = { upper: true, bottom: true, left: true, right: true, cornersGrayed: false }; // the round dials leave every edge and corner free
   var fontOptions = fontOptionsHtml(clockFontId, true, true);
 
   function hexFromPackedByte(byte) {

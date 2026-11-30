@@ -42,3 +42,21 @@ test('every declared permission carries an explanation', () => {
   for (const need of ['Location', 'Calendar', 'ReadMusic', 'Internet']) assert.ok(names.includes(need), need);
   for (const p of perms) assert.ok(typeof p === 'object' && String(p.reason || '').length > 10, JSON.stringify(p));
 });
+
+test('round: left/right edge groups ignore "Side complications"; square still honours it', () => {
+  const st = { CONFIG_BOTTOM_STYLE: 'digital', CONFIG_DIGITAL_SIDES: 'none' };
+  assert.strictEqual(codecOn('gabbro', st, "c.dualContextVisible('left', 'left')"), true);
+  assert.strictEqual(codecOn('gabbro', st, "c.dualContextVisible('right', 'right')"), true);
+  assert.strictEqual(codecOn('emery', st, "c.dualContextVisible('left', 'left')"), false);
+});
+
+test('round C layout: corner slots exist on round and digital corners follow the side mode', () => {
+  const slot = fs.readFileSync(path.join(ROOT, 'src/c/features/feature_slot.h'), 'utf8');
+  assert.match(slot, /#define FEATURES_MAX_SLOTS 12/);
+  const lay = fs.readFileSync(path.join(ROOT, 'src/c/features/feature_layout.c'), 'utf8');
+  assert.match(lay, /if \(!left_on\) state->slots\[SLOT_CORNER_TL\]/);
+  assert.match(lay, /if \(!right_on\) state->slots\[SLOT_CORNER_TR\]/);
+  // grid: 2 lines each on top, bottom and both sides; big digital: 3 on top and bottom
+  assert.match(lay, /round_corner_slot\(state, SLOT_CORNER_TL, 0, 40, RSLOT_CENTER\)/);
+  assert.match(lay, /round_edge_slot\(state, SLOT_RIGHT_L2, 7, 130, RSLOT_RIGHT\)/);
+});

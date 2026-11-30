@@ -22,7 +22,7 @@
 //
 // Index 0-5 = "+1h" through "+6h", 6-8 = "+1 day" through "+3 days",
 // (Indices 9-14, "+7h".."+12h", have no icon -- text only.)
-#define FORECAST_ICON(n) { RESOURCE_ID_ICON_FORECAST_##n, RESOURCE_ID_ICON_FORECAST_##n, RESOURCE_ID_ICON_FORECAST_##n }
+#define FORECAST_ICON(n) { RESOURCE_ID_ICON_FORECAST_##n, RESOURCE_ID_ICON_FORECAST_##n, RESOURCE_ID_ICON_FORECAST_##n, 0 }
 static const IconResourceSet FORECAST_OFFSET_ICON_SETS[9] = {
   FORECAST_ICON(0), FORECAST_ICON(1), FORECAST_ICON(2),
   FORECAST_ICON(3), FORECAST_ICON(4), FORECAST_ICON(5),

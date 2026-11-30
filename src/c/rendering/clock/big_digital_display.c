@@ -2,6 +2,7 @@
 #include "./big_digital_lookup.h"
 #include "../../features/feature_icon_assets.h"
 #include "../../data/eclipse_ui.h"
+#include "../../features/feature_render.h"
 
 #define DIGIT_W 38
 #define DIGIT_H 160
@@ -10,6 +11,8 @@
 
 static EclipseData *s_data;
 static Layer *s_panel_layer;
+static uint8_t s_outline_style;   // 0 = none; set per paint, nothing is outlined while the digits are translucent
+static GColor s_outline_color;
 
 static int16_t draw_digit(GContext *ctx, int16_t x, int16_t y, uint8_t style, uint8_t digit, GColor color,
                        bool transparent, bool draw) {
@@ -27,6 +30,15 @@ static int16_t draw_digit(GContext *ctx, int16_t x, int16_t y, uint8_t style, ui
     if (style >= BIG_DIGITAL_STYLE_COUNT || digit > BIG_DIGITAL_COLON_INDEX) return x;
     GBitmap *bmp = gbitmap_create_with_resource(BIG_DIGITAL_DIGIT_RESOURCES[style][digit]);
     if (!bmp) return x;
+    if (s_outline_style) {
+      // Thin: 4 neighbours. Thick: all 12 (every pass is a 38x160 blit, so this is the costly part).
+      const GPoint *offs; int n;
+      feature_icon_assets_get_outline_offsets(s_outline_style, &offs, &n);
+      for (int i = 0; i < n; i++) {
+        feature_icon_assets_draw_bitmap_tinted_sized(ctx, bmp, GPoint(p.x + offs[i].x, p.y + offs[i].y), s_outline_color,
+                                                     DIGIT_W, DIGIT_H, false);
+      }
+    }
     feature_icon_assets_draw_bitmap_tinted_sized(ctx, bmp, p, color, DIGIT_W, DIGIT_H, transparent);
     gbitmap_destroy(bmp);
   }
@@ -97,7 +109,10 @@ static void draw_big_digital_panel(Layer *layer, GContext *ctx) {
     y += 10;
   }
   
+  s_outline_style = transparent ? 0 : s_data->outline_style;
+  s_outline_color = feature_render_contrasting_outline_color(main_color);
   run_big_digits_sequence(ctx, x, y, style, main_color, transparent, true);
+  s_outline_style = 0;
 }
 
 void big_digital_display_init(EclipseData *data) {

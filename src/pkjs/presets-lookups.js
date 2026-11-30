@@ -32,6 +32,7 @@
  * items list, with an id matching its case in draw_corner_item()'s
  * switch exactly.
  */
+var platform = require('./platform');
 
 // One canonical font table, id-for-id identical to font_lookup.c's
 // FONT_TABLE on the watch -- every font this app uses anywhere,
@@ -1520,20 +1521,38 @@ var HAND_PRESETS = {
 // `thickness` 0 means that ring draws nothing at all;
 // `innerThickness` is only read by style 4; `color`: 0 main, 1
 // accent, 2 background.
-var MARKER_STYLE_HOUR_PRESETS = [
+var MARKER_STYLE_HOUR_PRESETS_SQUARE = [
   { style: 1, thickness: 2,  innerThickness: 2, innerEccentricity: 100, outerEccentricity: 100, innerBorderPct: 66,  outerBorderPct: 100, translucent: false, color: 0 }, // Minimal
   { style: 1, thickness: 3,  innerThickness: 3, innerEccentricity: 100, outerEccentricity: 100, innerBorderPct: 48,  outerBorderPct: 100, translucent: false, color: 0 }, // Braun
   { style: 2, thickness: 7,  innerThickness: 1, innerEccentricity: 70,  outerEccentricity: 100, innerBorderPct: 75,  outerBorderPct: 100, translucent: false, color: 0 }, // Swiss
   { style: 4, thickness: 10, innerThickness: 3, innerEccentricity: 0,   outerEccentricity: 100, innerBorderPct: 69,  outerBorderPct: 100, translucent: false, color: 0 }, // Classy
   { style: 0, thickness: 0,  innerThickness: 1, innerEccentricity: 100, outerEccentricity: 100, innerBorderPct: 100, outerBorderPct: 100, translucent: false, color: 0 }  // None (draws nothing)
 ];
-var MARKER_STYLE_SECOND_PRESETS = [
+var MARKER_STYLE_SECOND_PRESETS_SQUARE = [
   { style: 0, thickness: 0, innerThickness: 1, innerEccentricity: 100, outerEccentricity: 100, innerBorderPct: 73,  outerBorderPct: 100, translucent: false, color: 0 }, // Minimal (no second indices)
   { style: 2, thickness: 1, innerThickness: 1, innerEccentricity: 100, outerEccentricity: 100, innerBorderPct: 73,  outerBorderPct: 100, translucent: false, color: 0 }, // Braun
   { style: 2, thickness: 1, innerThickness: 1, innerEccentricity: 70,  outerEccentricity: 75,  innerBorderPct: 75,  outerBorderPct: 80,  translucent: false, color: 0 }, // Swiss
   { style: 2, thickness: 1, innerThickness: 1, innerEccentricity: 0,   outerEccentricity: 0,   innerBorderPct: 73,  outerBorderPct: 80,  translucent: false, color: 0 }, // Classy
   { style: 0, thickness: 0, innerThickness: 1, innerEccentricity: 100, outerEccentricity: 100, innerBorderPct: 100, outerBorderPct: 100, translucent: false, color: 0 }  // None (draws nothing)
 ];
+
+// Pebble Round 2 (gabbro) tunes its own set, copied from Modern's round presets (Eclipz has no numerals, so only the rings).
+var MARKER_STYLE_HOUR_PRESETS_ROUND = [
+  { style: 1, thickness: 2,  innerThickness: 2, innerEccentricity: 0, outerEccentricity: 0, innerBorderPct: 31,  outerBorderPct: 100, translucent: false, color: 0 }, // Minimal
+  { style: 1, thickness: 3,  innerThickness: 3, innerEccentricity: 0, outerEccentricity: 0, innerBorderPct: 58,  outerBorderPct: 100, translucent: false, color: 0 }, // Braun
+  { style: 2, thickness: 9,  innerThickness: 1, innerEccentricity: 0, outerEccentricity: 0, innerBorderPct: 56,  outerBorderPct: 89,  translucent: false, color: 0 }, // Swiss
+  { style: 4, thickness: 10, innerThickness: 3, innerEccentricity: 0, outerEccentricity: 100, innerBorderPct: 60, outerBorderPct: 100, translucent: false, color: 0 }, // Classy
+  { style: 0, thickness: 0,  innerThickness: 1, innerEccentricity: 100, outerEccentricity: 100, innerBorderPct: 100, outerBorderPct: 100, translucent: false, color: 0 }  // None (draws nothing)
+];
+var MARKER_STYLE_SECOND_PRESETS_ROUND = [
+  { style: 0, thickness: 0, innerThickness: 1, innerEccentricity: 100, outerEccentricity: 100, innerBorderPct: 73,  outerBorderPct: 100, translucent: false, color: 0 }, // Minimal (no second indices)
+  { style: 2, thickness: 1, innerThickness: 1, innerEccentricity: 0, outerEccentricity: 0, innerBorderPct: 76,  outerBorderPct: 100, translucent: false, color: 0 }, // Braun
+  { style: 2, thickness: 3, innerThickness: 1, innerEccentricity: 0, outerEccentricity: 0, innerBorderPct: 85,  outerBorderPct: 93,  translucent: false, color: 0 }, // Swiss
+  { style: 2, thickness: 1, innerThickness: 1, innerEccentricity: 0, outerEccentricity: 0, innerBorderPct: 73,  outerBorderPct: 84,  translucent: false, color: 0 }, // Classy
+  { style: 0, thickness: 0, innerThickness: 1, innerEccentricity: 100, outerEccentricity: 100, innerBorderPct: 100, outerBorderPct: 100, translucent: false, color: 0 }  // None (draws nothing)
+];
+var MARKER_STYLE_HOUR_PRESETS = platform.round ? MARKER_STYLE_HOUR_PRESETS_ROUND : MARKER_STYLE_HOUR_PRESETS_SQUARE;
+var MARKER_STYLE_SECOND_PRESETS = platform.round ? MARKER_STYLE_SECOND_PRESETS_ROUND : MARKER_STYLE_SECOND_PRESETS_SQUARE;
 
 // bigAnalogMarkerStyle value -> index into the three arrays above. Any
 // style not listed here (3-7 bitmap, 8 custom) isn't a marker preset.

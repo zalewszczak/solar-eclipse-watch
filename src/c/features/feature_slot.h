@@ -9,13 +9,7 @@
 
 // Internal primitive-only feature-layer data model shared by layout and drawing
 
-// A round screen has no corners: round watches carry only the eight edge-line slots (the corner
-// slots are the last four enum values, so the edge-line indices and wire bit positions are the same).
-#ifdef PBL_ROUND
-#define FEATURES_MAX_SLOTS 8
-#else
 #define FEATURES_MAX_SLOTS 12
-#endif
 #define CORNER_BOX_W 68
 
 typedef struct FeatureSlot {

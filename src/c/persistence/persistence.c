@@ -1,5 +1,6 @@
 #include <pebble.h>
 #include <string.h>
+#include <stddef.h>
 #include "./persistence.h"
 
 #define PERSIST_KEY_DATA_BASE 1
@@ -10,13 +11,32 @@
 // build with a different EclipseData layout (including any release that
 // predates this struct) are rejected instead of being misread.
 #define PERSIST_KEY_SCHEMA 100
-#define PERSIST_SCHEMA_VERSION 6
+#define PERSIST_SCHEMA_VERSION 7
+
+// Start-up crash guard: counts consecutive starts that did not get as far as persistence_mark_boot_ok().
+// After two such starts the stored settings are dropped, so a bad blob can never lock the watchface into a
+// crash loop (the phone re-sends every setting on the next connection).
+#define PERSIST_KEY_BOOT 101
+#define PERSIST_MAX_FAILED_BOOTS 2
 
 typedef char persist_capacity_check[
   (PERSIST_CHUNK_SIZE * PERSIST_CHUNK_COUNT >= (int)sizeof(EclipseData)) ? 1 : -1];
 
 static uint32_t schema_signature(void) {
-  return ((uint32_t)PERSIST_SCHEMA_VERSION << 16) | (uint32_t)sizeof(EclipseData);
+  // The size alone misses a same-size re-ordering of fields, so fold in the offsets of a few late fields.
+  uint32_t layout = (uint32_t)offsetof(EclipseData, show_seconds) * 31u + (uint32_t)offsetof(EclipseData, shake_anim_mode) * 17u +
+                    (uint32_t)offsetof(EclipseData, fisheye_sky);
+  return (((uint32_t)PERSIST_SCHEMA_VERSION << 16) | (uint32_t)sizeof(EclipseData)) ^ (layout << 20);
+}
+
+static void persistence_discard_all(void) {
+  for (int i = 0; i < PERSIST_CHUNK_COUNT; i++)
+    if (persist_exists(PERSIST_KEY_DATA_BASE + i)) persist_delete(PERSIST_KEY_DATA_BASE + i);
+  if (persist_exists(PERSIST_KEY_SCHEMA)) persist_delete(PERSIST_KEY_SCHEMA);
+}
+
+void persistence_mark_boot_ok(void) {
+  if (persist_exists(PERSIST_KEY_BOOT)) persist_delete(PERSIST_KEY_BOOT);
 }
 
 bool persistence_save(const EclipseData *data) {
@@ -42,6 +62,13 @@ bool persistence_save(const EclipseData *data) {
 
 bool persistence_load(EclipseData *data) {
   memset(data, 0, sizeof(*data));
+  int32_t failed = persist_exists(PERSIST_KEY_BOOT) ? persist_read_int(PERSIST_KEY_BOOT) : 0;
+  if (failed >= PERSIST_MAX_FAILED_BOOTS) {
+    persistence_discard_all();
+    persist_delete(PERSIST_KEY_BOOT);
+    return false;
+  }
+  persist_write_int(PERSIST_KEY_BOOT, failed + 1);
   if (!persist_exists(PERSIST_KEY_SCHEMA) ||
       (uint32_t)persist_read_int(PERSIST_KEY_SCHEMA) != schema_signature()) return false;
   size_t total = sizeof(*data);

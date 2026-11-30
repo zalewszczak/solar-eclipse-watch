@@ -154,6 +154,11 @@ static void app_connection_handler(bool connected) {
   }
 }
 
+static void boot_ok_timer(void *context) {
+  (void)context;
+  persistence_mark_boot_ok();
+}
+
 void app_controller_init(void) {
   // The MESSAGE_KEY_MESSAGE_TYPE + MK_* assumption the decoder relies on
   // is now verified where it can be checked for free: at generation
@@ -194,9 +199,11 @@ void app_controller_init(void) {
   comms_init(&s_data, comms_data_applied, NULL);
   connection_service_subscribe((ConnectionHandlers){ .pebble_app_connection_handler = app_connection_handler });
   battery_saver_controller_update();
+  app_timer_register(5000, boot_ok_timer, NULL); // survived 5 s: the stored settings are fine
 }
 
 void app_controller_deinit(void) {
+  persistence_mark_boot_ok(); // a normal exit is not a crash, however early
   connection_service_unsubscribe();
   battery_saver_controller_deinit();
   time_service_deinit();

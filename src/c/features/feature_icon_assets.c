@@ -79,6 +79,30 @@ static void feature_icon_assets_draw_resource_native_sized(GContext *ctx, GPoint
 
 
 
+// ---- icon atlases ------------------------------------------------------------------------------------------------
+#define ATLAS_CELL_H 16
+static GBitmap *s_atlas[3];
+
+// The atlas of `style` (0 simple, 1 hollow, 2 full color) with only the rows of `cell` visible: the bounds of a
+// bitmap are what graphics_draw_bitmap_in_rect draws, so selecting a cell is moving the bounds.
+static GBitmap *atlas_view(uint8_t style, uint8_t cell, int16_t w) {
+  if (style > 2) style = 1;
+  if (!s_atlas[style]) {
+    uint32_t id = style == 0 ? RESOURCE_ID_ICON_ATLAS_SIMPLE
+                : style == 1 ? RESOURCE_ID_ICON_ATLAS_HOLLOW : RESOURCE_ID_ICON_ATLAS_FULLCOLOR;
+    s_atlas[style] = gbitmap_create_with_resource(id);
+    if (!s_atlas[style]) return NULL;
+  }
+  gbitmap_set_bounds(s_atlas[style], GRect(0, cell * ATLAS_CELL_H, w, ATLAS_CELL_H));
+  return s_atlas[style];
+}
+
+void feature_icon_assets_end_paint(void) {
+  for (int i = 0; i < 3; i++) {
+    if (s_atlas[i]) { gbitmap_destroy(s_atlas[i]); s_atlas[i] = NULL; }
+  }
+}
+
 uint32_t feature_icon_assets_resolve_styled(const IconResourceSet *set, uint8_t style) {
   switch (style) {
     case 0: return set->simple;
@@ -92,6 +116,17 @@ uint32_t feature_icon_assets_resolve_styled(const IconResourceSet *set, uint8_t 
 
 void feature_icon_assets_draw_styled(GContext *ctx, GPoint top_left, const IconResourceSet *set, uint8_t style,
                                      GColor color, int16_t w, int16_t h) {
+  if (set->cell_plus1) {
+    GBitmap *abmp = atlas_view(style, (uint8_t)(set->cell_plus1 - 1), w);
+    if (!abmp) return;
+    if (style == 2) {
+      graphics_context_set_compositing_mode(ctx, GCompOpSet);
+      graphics_draw_bitmap_in_rect(ctx, abmp, GRect(top_left.x, top_left.y, w, h));
+    } else {
+      feature_icon_assets_draw_bitmap_tinted_sized(ctx, abmp, top_left, color, w, h, false);
+    }
+    return;
+  }
   uint32_t resource_id = feature_icon_assets_resolve_styled(set, style);
   if (!resource_id) return;
   if (style == 2) {
@@ -114,6 +149,17 @@ void feature_icon_assets_draw_styled_with_outline(GContext *ctx, GPoint pos, con
     // pass borrows the hollow set's silhouette instead (same trick the old
     // per-style weather switch used).
     uint8_t outline_pick_style = (style == 2) ? 1 : style;
+    if (set->cell_plus1) {
+      GBitmap *sil = atlas_view(outline_pick_style, (uint8_t)(set->cell_plus1 - 1), w);
+      if (sil) {
+        const GPoint *aoffs; int aoffs_n;
+        feature_icon_assets_get_outline_offsets(outline_style, &aoffs, &aoffs_n);
+        for (int i = 0; i < aoffs_n; i++) {
+          feature_icon_assets_draw_bitmap_tinted_sized(ctx, sil, GPoint(pos.x + aoffs[i].x, pos.y + aoffs[i].y),
+                                                       outline_color, w, h, false);
+        }
+      }
+    }
     uint32_t outline_resource = feature_icon_assets_resolve_styled(set, outline_pick_style);
     if (outline_resource) {
       GBitmap *bmp = gbitmap_create_with_resource(outline_resource);

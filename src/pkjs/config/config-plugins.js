@@ -140,6 +140,23 @@ function pluginScript(current, platformSuffix) {
 '  if (typeof COMPOSER !== "undefined" && COMPOSER.items) {\n' +
 '    for (var k = 0; k < COMPOSER.items.length; k++) if (COMPOSER.items[k].id === PRIM_PLUGIN_TEXT_ID) used[COMPOSER.items[k].aux] = true;\n' +
 '  }\n' +
+// The other layout's complications are parked in DUAL_CONTEXT_SHADOW (see config-page.js): their plugin slots must not be freed.\n' +
+'  if (typeof DUAL_CONTEXT_SHADOW !== "undefined") {\n' +
+'    ["analog", "digital"].forEach(function (ctx) {\n' +
+'      var bag = DUAL_CONTEXT_SHADOW[ctx] || {};\n' +
+'      Object.keys(bag).forEach(function (sid) {\n' +
+'        var sval = bag[sid];\n' +
+'        if (typeof sval !== "string" || sval === "") return;\n' +
+'        if (sid.indexOf("CustomPrims") !== -1) {\n' +
+'          var sitems = composerParse(sval);\n' +
+'          for (var sj = 0; sj < sitems.length; sj++) if (sitems[sj].id === PRIM_PLUGIN_TEXT_ID) used[sitems[sj].aux] = true;\n' +
+'        } else if (/Content$/.test(sid)) {\n' +
+'          var sn = parseInt(sval, 10);\n' +
+'          if (sn >= PLUGIN_CONTENT_FIRST && sn < PLUGIN_CONTENT_FIRST + PLUGIN_SLOT_COUNT) used[sn - PLUGIN_CONTENT_FIRST] = true;\n' +
+'        }\n' +
+'      });\n' +
+'    });\n' +
+'  }\n' +
 '  var sel = document.getElementById("slotEditContent");\n' +
 '  if (sel && CURRENT_SLOT_KEY) { var sv = parseInt(sel.value, 10); if (sv >= PLUGIN_CONTENT_FIRST && sv < PLUGIN_CONTENT_FIRST + PLUGIN_SLOT_COUNT) used[sv - PLUGIN_CONTENT_FIRST] = true; }\n' +
 '  return used;\n' +

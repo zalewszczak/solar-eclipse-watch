@@ -145,11 +145,9 @@ typedef struct {
   // edge/middle line slots are indexed 0-7 = upper L1, L2, bottom L1, L2,
   // middle-left L1, L2, middle-right L1, L2 (digital layouts reuse them the
   // same way the old content fields were reused).
-#ifndef PBL_ROUND // a round screen has no corners: 84 bytes less per EclipseData
   uint8_t corner_color_mode[4];
   uint8_t corner_primitive_ids[4][10];
   uint8_t corner_primitive_aux[4][10];
-#endif
   uint16_t daily_step_goal; // app-local step goal.
   uint8_t edge_line_color_mode[8];
   uint8_t edge_line_primitive_ids[8][10];

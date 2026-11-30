@@ -39,7 +39,7 @@ static void draw_digital_clock_panel(Layer *layer, GContext *ctx) {
   if (!is_top) {
     graphics_context_set_fill_color(ctx, bg);
 #ifdef PBL_ROUND
-    graphics_fill_circle(ctx, GPoint(bounds.size.w / 2, DIGITAL_BAR_CURVE + DIGITAL_BAR_R), DIGITAL_BAR_R);
+    graphics_fill_circle(ctx, GPoint(bounds.size.w / 2, DIGITAL_BAR_R), DIGITAL_BAR_R);
 #else
     graphics_fill_rect(ctx, bounds, 0, GCornerNone);
 #endif
@@ -69,9 +69,8 @@ static void draw_digital_clock_panel(Layer *layer, GContext *ctx) {
   // the two layouts read as a literal vertical flip of one another
   // rather than each being independently tuned.
 #ifdef PBL_ROUND
-  // Round: the clock sits at the screen-edge end of the panel with a margin for the circular cut-off (top 22 px,
-  // bottom 24 px); the main complication is on the sky side of it (feature_layout.c).
-  int16_t clock_y = is_top ? 22 : bounds.size.h - 24 - font_h;
+  // Round: the clock sits at the screen-edge end of the panel with a margin for the circular cut-off (28 px at the screen edge); the main complication is on the sky side of it (feature_layout.c).
+  int16_t clock_y = is_top ? 28 : bounds.size.h - 28 - font_h;
 #else
   int16_t clock_y =  (is_top ? 44 : 24) - font_h / 2;
 #endif
@@ -79,7 +78,7 @@ static void draw_digital_clock_panel(Layer *layer, GContext *ctx) {
   GTextAlignment alignment = GTextAlignmentCenter;
 
   // Reduce spacing if the shifted clock would clip.
-  uint8_t side = PBL_IF_ROUND_ELSE(0, feature_layout_digital_side_mode(s_data->bottom_style));
+  uint8_t side = feature_layout_digital_side_mode(s_data->bottom_style);
   if (side == 2) { // right side only -- shift left
     int16_t initial_allowed_area = clock_rect.size.w;
     clock_rect.size.w += 30;
@@ -105,13 +104,9 @@ static void draw_digital_clock_panel(Layer *layer, GContext *ctx) {
   }
 
   // ---- big time ----
-  // Digital top uses the shared outlined-text renderer; Digital bar remains unoutlined.
-  if (is_top) {
-    feature_render_draw_text_outlined(ctx, time_buf, s_clock_font, clock_rect, GTextOverflowModeTrailingEllipsis, alignment, text_color, s_data->outline_style);
-  } else {
-    graphics_context_set_text_color(ctx, text_color);
-    graphics_draw_text(ctx, time_buf, s_clock_font, clock_rect, GTextOverflowModeTrailingEllipsis, alignment, NULL);
-  }
+  // Both digital layouts follow "outline text and icons for contrast" (outline_style 0 = none draws just the text).
+  (void)is_top;
+  feature_render_draw_text_outlined(ctx, time_buf, s_clock_font, clock_rect, GTextOverflowModeTrailingEllipsis, alignment, text_color, s_data->outline_style);
   // The date/week-or-sunrise content is drawn by the features_layer
   // overlay as its "digital bottom"
   // feature slot (content-selectable in settings, defaulting to

@@ -305,7 +305,7 @@ module.exports =
 // Pebble plugins: weather source (kept as stored while the select is disabled) and
 // the watch's plugin slot assignment, freed of sources no feature uses any more.
 '  var wsEl = document.getElementById("weatherSource");' +
-'  settings.CONFIG_WEATHER_SOURCE = wsEl ? (wsEl.disabled ? wsEl.getAttribute("data-stored") : wsEl.value) : "plugin";' +
+'  settings.CONFIG_WEATHER_SOURCE = (wsEl ? (wsEl.disabled ? wsEl.getAttribute("data-stored") : wsEl.value) : "") || "plugin";' +
 '  pluginGcSlots();' +
 '  settings.CONFIG_PLUGIN_SLOTS = JSON.stringify(PLUGIN_SLOTS);' +
 '  return settings;' +

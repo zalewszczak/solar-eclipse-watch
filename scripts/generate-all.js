@@ -36,6 +36,7 @@ var STEPS = [
   { label: 'generate-primitive-ids.js (PRIM_* ids from primitive_ids.h for the phone-side feature compiler)', command: 'node scripts/generate-primitive-ids.js' },
   { label: 'generate_hand_style_icons.py (renders the 11 hand-style icon PNGs)', command: 'python3 scripts/generate_hand_style_icons.py' },
   { label: 'generate-hand-style-icons.js (bakes those PNGs for the settings page)', command: 'node scripts/generate-hand-style-icons.js' },
+  { label: 'generate-icon-atlas.py (icon atlases from the single icon PNGs, recentred, plus src/c/generated/icon_atlas.h)', command: 'python3 scripts/generate-icon-atlas.py' },
   { label: 'generate-font-previews.js', command: 'node scripts/generate-font-previews.js' },
   { label: 'generate-weather-icon-previews.js', command: 'node scripts/generate-weather-icon-previews.js' },
   { label: 'generate-marker-previews.js', command: 'node scripts/generate-marker-previews.js' },

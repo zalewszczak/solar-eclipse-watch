@@ -450,7 +450,7 @@ function composerClientBody() {
   function renderSlotEditPreview() {
     var canvas = document.getElementById("slotEditPreviewCanvas");
     if (!canvas || !canvas.getContext || !document.getElementById("slotEditCustomPrimsToggle")) return;
-    var cssW = canvas.clientWidth || 368, cssH = 64;
+    var cssW = canvas.clientWidth || (IS_ROUND ? 140 : 368), cssH = IS_ROUND ? cssW : 64;
     var dpr = window.devicePixelRatio || 1;
     if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
       canvas.width = Math.round(cssW * dpr);

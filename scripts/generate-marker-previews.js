@@ -27,6 +27,7 @@ var fs = require('fs');
 var path = require('path');
 
 var SOURCE_DIR = path.join(__dirname, '..', 'resources', 'images');
+var ROUND_DIR = path.join(SOURCE_DIR, 'round'); // Pebble Round 2 art: resources/images/round/<name>_background.png (same names as Modern's round/indices)
 var OUTPUT_FILE = path.join(__dirname, '..', 'src', 'pkjs', 'data', 'generated', 'marker-preview-images.js');
 var SUFFIX = '_background.png';
 
@@ -46,10 +47,14 @@ var STYLE_IDS_BY_NAME = {
   swiss: '4', // TODO: rename to `shadow` once swiss_background.png -> shadow_background.png
   tally: '5',
   bell: '6',
-  brown: '7' // TODO: rename to `fancy` once brown_background.png -> fancy_background.png
+  brown: '7', // TODO: rename to `fancy` once brown_background.png -> fancy_background.png
+  // Modern's file names (also what resources/images/round/ uses):
+  shadow: '4',
+  fancy: '7'
 };
 
 var entries = {};
+var entriesRound = {};
 var found = [];
 var unrecognized = [];
 var totalBytes = 0;
@@ -74,8 +79,20 @@ files.forEach(function (file) {
   found.push(name);
 });
 
+// Round art: same <name>_background.png convention, in resources/images/round/.
+if (fs.existsSync(ROUND_DIR)) {
+  fs.readdirSync(ROUND_DIR).filter(function (f) { return f.slice(-SUFFIX.length) === SUFFIX; }).forEach(function (file) {
+    var rid = STYLE_IDS_BY_NAME[file.slice(0, -SUFFIX.length)];
+    if (!rid) return;
+    var rbuf = fs.readFileSync(path.join(ROUND_DIR, file));
+    totalBytes += rbuf.length;
+    entriesRound[rid] = 'data:image/png;base64,' + rbuf.toString('base64');
+  });
+}
+
+var foundIds = found.map(function (n) { return STYLE_IDS_BY_NAME[n]; });
 var missingNames = Object.keys(STYLE_IDS_BY_NAME).filter(function (name) {
-  return found.indexOf(name) === -1;
+  return foundIds.indexOf(STYLE_IDS_BY_NAME[name]) === -1;
 });
 
 var lines = [];
@@ -84,6 +101,7 @@ lines.push('// Produced by scripts/generate-marker-previews.js from');
 lines.push('// resources/images/*_background.png. Re-run that script after adding or');
 lines.push('// changing any marker style\'s PNG, before `pebble build`.');
 lines.push('module.exports = ' + JSON.stringify(entries, null, 2) + ';');
+lines.push('module.exports.round = ' + JSON.stringify(entriesRound, null, 2) + ';');
 lines.push('');
 
 if (!fs.existsSync(path.dirname(OUTPUT_FILE))) fs.mkdirSync(path.dirname(OUTPUT_FILE), { recursive: true });

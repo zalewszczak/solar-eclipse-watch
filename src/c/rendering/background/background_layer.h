@@ -7,9 +7,9 @@
 // Digital clock panel height. Square 200x228 display: 76. Round 260x260 display: a taller panel, because the
 // clock needs a margin against the circular cut-off and the main complication sits on the sky side of it.
 #ifdef PBL_ROUND
-#define DIGITAL_PANEL_H 104
+#define DIGITAL_PANEL_H 108
 // Digital bar on round: its top edge is an arc (the limb of a planet in front of the sky). The panel layer
-// reaches DIGITAL_BAR_CURVE px above the bar; DIGITAL_BAR_R is the circle radius for chord 260 and sagitta 14.
+// reaches DIGITAL_BAR_CURVE px above the bar; DIGITAL_BAR_R is the circle radius for chord 260 and sagitta 14; the arc's apex is the layer's top edge.
 #define DIGITAL_BAR_CURVE 14
 #define DIGITAL_BAR_R 611
 #else

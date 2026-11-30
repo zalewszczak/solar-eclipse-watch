@@ -1,5 +1,6 @@
 #pragma once
 #include <pebble.h>
+#include "../generated/icon_atlas.h"
 
 // One icon, drawn in each of the 3 "Icons style" looks (see eclipse_data.h's
 // icon_style / former weather_icon_style): 0=simple, 1=hollow, 2=full color.
@@ -10,7 +11,14 @@ typedef struct {
   uint32_t simple;
   uint32_t hollow;
   uint32_t fullcolor;
+  uint8_t cell_plus1;   // icon atlas cell + 1 (ICON_ATLAS_SET); 0 = the three resource ids above are used instead
 } IconResourceSet;
+
+// An icon that lives in the icon atlases (resources/images/atlas_*.png, scripts/generate-icon-atlas.py).
+#define ICON_ATLAS_SET(NAME) { 0, 0, 0, ICON_CELL_##NAME + 1 }
+
+// Frees the icon atlases that were loaded while drawing (they are kept for the duration of one paint only).
+void feature_icon_assets_end_paint(void);
 
 void feature_icon_assets_get_outline_offsets(uint8_t style, const GPoint **offsets, int *count);
 void feature_icon_assets_draw_tiny(GContext *ctx, GPoint top_left, const uint8_t *pattern, int rows, int width, GColor color);

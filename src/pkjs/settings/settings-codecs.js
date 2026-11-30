@@ -409,6 +409,9 @@ function digitalSideActive(side) {
 // or true (Digital's own bottom feature -- always on, no side to gate).
 function dualContextVisible(edgeKey, digitalGate) {
   if (isAnalogModeNow()) return analogEdgeAvailability()[edgeKey];
+  // Round: the left/right edge groups are always available (the "Side complications" setting only drives the
+  // corner slots there), in every non-analog layout.
+  if (platform.round && (digitalGate === 'left' || digitalGate === 'right')) return true;
   return digitalGate === true ? true : digitalSideActive(digitalGate);
 }
 

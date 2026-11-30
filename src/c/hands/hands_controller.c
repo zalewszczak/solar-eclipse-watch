@@ -43,18 +43,10 @@ static void hands_controller_update_proc(Layer *layer, GContext *ctx) {
   int32_t min_angle = ((t->tm_min * 60 + t->tm_sec) * TRIG_MAX_ANGLE) / (60 * 60);
 
   int32_t sec_angle;
-  // Shake modes that request smooth seconds use the sub-second timestamp.
-  
-  
-  
-  
-  
-  
-  if (input_shake_animation_active() && s_data->show_seconds && input_shake_animation_wants_smooth_second(s_data->shake_anim_mode)) {
-    
-    
-    
-    
+  // Shake modes that request a smooth second hand use the sub-second timestamp, and draw the hand even when
+  // "draw second hand" is off; the hand disappears again the moment the animation ends.
+  const bool smooth_shake = input_shake_animation_active() && input_shake_animation_wants_smooth_second(s_data->shake_anim_mode);
+  if (smooth_shake) {
     time_t smooth_now;
     uint16_t smooth_ms;
     time_ms(&smooth_now, &smooth_ms);
@@ -64,10 +56,6 @@ static void hands_controller_update_proc(Layer *layer, GContext *ctx) {
     sec_angle = (t->tm_sec * TRIG_MAX_ANGLE) / 60;
   }
 
-  
-  
-  
-  
   uint16_t hour_length_scale_1000 = 1000, min_length_scale_1000 = 1000, sec_length_scale_1000 = 1000;
 
   HandConfig hour_cfg = s_data->hand_hour;
@@ -94,7 +82,7 @@ static void hands_controller_update_proc(Layer *layer, GContext *ctx) {
   hand_layer_draw(ctx, center, hour_angle, &hour_cfg, hour_main, accent_color, hour_bg, s_data->shadow_translucent, s_data->shadow_angle_deg, hour_length_scale_1000, thick_outline);
   hand_layer_draw(ctx, center, min_angle, &min_cfg, min_main, accent_color, min_bg, s_data->shadow_translucent, s_data->shadow_angle_deg, min_length_scale_1000, thick_outline);
   // In battery saver sleep there are no second ticks, so the second hand would be stale and could cover complications.
-  if (s_data->show_seconds && battery_saver_phase() == BATTERY_SAVER_AWAKE) {
+  if ((s_data->show_seconds || smooth_shake) && battery_saver_phase() == BATTERY_SAVER_AWAKE) {
     hand_layer_draw(ctx, center, sec_angle, &sec_cfg, main_color, accent_color, bg, s_data->shadow_translucent, s_data->shadow_angle_deg, sec_length_scale_1000, thick_outline);
   }
 

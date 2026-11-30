@@ -21,13 +21,15 @@ bool feature_layout_is_digital_top_layout(uint8_t bottom_style) {
 }
 
 void feature_layout_digital_clock_area(uint8_t bottom_style, int16_t screen_w, int16_t *out_x, int16_t *out_w) {
-  uint8_t side = PBL_IF_ROUND_ELSE(0, feature_layout_digital_side_mode(bottom_style)); // round: side columns are on the edges, not beside the clock
+  uint8_t side = feature_layout_digital_side_mode(bottom_style);
+  // Round: the side complications sit by the circular cut-off, so the clock only moves aside by half a column.
+  const int16_t shift = PBL_IF_ROUND_ELSE(CORNER_BOX_W / 2, CORNER_BOX_W);
   if (side == 2) { // right side only -- shift left
     *out_x = 0;
-    *out_w = screen_w - CORNER_BOX_W;
+    *out_w = screen_w - shift;
   } else if (side == 3) { // left side only -- shift right
-    *out_x = CORNER_BOX_W;
-    *out_w = screen_w - CORNER_BOX_W;
+    *out_x = shift;
+    *out_w = screen_w - shift;
   } else { // 0 (no sides) or 4 (both sides) -- centered, full width
     *out_x = 0;
     *out_w = screen_w;
@@ -35,17 +37,42 @@ void feature_layout_digital_clock_area(uint8_t bottom_style, int16_t screen_w, i
 }
 
 #ifdef PBL_ROUND
-// Round digital layouts: one compact helper instead of the long struct literals of the square layouts.
-static void round_edge_slot(FeaturesState *state, int slot, int line, bool is_top, bool is_left, bool is_middle,
-                            int16_t top_offset, int16_t bottom_shift, int16_t inset) {
-  const EclipseData *d = state->data;
+// Round layouts place every slot by an absolute row position (box_y, screen coordinates) and, for the
+// edge groups, an x inset taken from the circle's chord at that row so text never meets the cut-off.
+#define RSLOT_CENTER 0 // centred on the screen
+#define RSLOT_LEFT 1   // text aligned to the left edge of the circle at that row
+#define RSLOT_RIGHT 2  // text aligned to the right edge of the circle at that row
+
+static int16_t round_chord_inset(int16_t box_y) {
+  const int16_t r = PBL_DISPLAY_WIDTH / 2;
+  int16_t top = box_y + 2 - r, bottom = box_y + CORNER_ROW_H - 2 - r; // visible text band, relative to the centre
+  int16_t dy = top < 0 ? -top : top;
+  int16_t dy2 = bottom < 0 ? -bottom : bottom;
+  if (dy2 > dy) dy = dy2;
+  if (dy >= r) return r;
+  int32_t rem = (int32_t)r * r - (int32_t)dy * dy, x = r;
+  while (x * x > rem) x--; // integer square root
+  return (int16_t)(r - x + 2);
+}
+
+static void round_slot(FeaturesState *state, int slot, const uint8_t *ids, uint8_t color_mode,
+                       int16_t box_y, int mode) {
   state->slots[slot] = (FeatureSlot){
-    .active = primitive_sequence_enabled(d->edge_line_primitive_ids[line]), .color_mode = d->edge_line_color_mode[line],
-    .is_top = is_top, .is_left = is_left, .is_middle = is_middle, .is_edge = false,
-    .top_offset = top_offset, .bottom_shift = bottom_shift, .middle_inset = inset,
-    .center_horizontal = !is_middle, .center_vertical = is_middle, .allow_outline = true,
-    .needs_second_refresh = primitive_sequence_needs_second_refresh(d->edge_line_primitive_ids[line]),
+    .active = primitive_sequence_enabled(ids), .color_mode = color_mode,
+    .is_top = true, .is_left = mode != RSLOT_RIGHT, .is_middle = mode != RSLOT_CENTER, .is_edge = false,
+    .top_offset = box_y + 2, .bottom_shift = 0,
+    .middle_inset = mode == RSLOT_CENTER ? 0 : round_chord_inset(box_y),
+    .center_horizontal = mode == RSLOT_CENTER, .center_vertical = false, .allow_outline = true,
+    .needs_second_refresh = primitive_sequence_needs_second_refresh(ids),
   };
+}
+static void round_edge_slot(FeaturesState *state, int slot, int line, int16_t box_y, int mode) {
+  const EclipseData *d = state->data;
+  round_slot(state, slot, d->edge_line_primitive_ids[line], d->edge_line_color_mode[line], box_y, mode);
+}
+static void round_corner_slot(FeaturesState *state, int slot, int corner, int16_t box_y, int mode) {
+  const EclipseData *d = state->data;
+  round_slot(state, slot, d->corner_primitive_ids[corner], d->corner_color_mode[corner], box_y, mode);
 }
 #endif
 
@@ -212,33 +239,56 @@ void feature_layout_recompute(FeaturesState *state) {
   }
 
 #ifdef PBL_ROUND
-  // Digital layouts on round. The square layouts' side columns would sit in the corners of the circle, so
-  // instead: main complication (settings "bottom feature") on the sky side of the clock, left/right rows 1-2 as
-  // two-line left and right edge groups, and the row-3 pair as two lines on the screen edge opposite the clock panel.
-  if (!is_analog && !is_big_digital && !is_grid) {
-    const int16_t H = DIGITAL_PANEL_H, cy_shift = is_digital_top ? 0 : -8;
-    round_edge_slot(state, SLOT_BOTTOM_L1, 2, is_digital_top, true, false,
-                    is_digital_top ? H - 24 : 0, is_digital_top ? 0 : H - 28, 0);
-    state->slots[SLOT_BOTTOM_L1].custom_box = true;
-    state->slots[SLOT_BOTTOM_L1].box_x = 0;
-    state->slots[SLOT_BOTTOM_L1].box_w = PBL_DISPLAY_WIDTH;
+  // Round layouts (260x260 circle). Edge slots are placed by absolute row; see round_slot().
+  if (is_grid) {
+    // Grid: two lines above, two below and two on each side of the grid square (8 edge slots).
+    round_edge_slot(state, SLOT_UPPER_L1, 0, 8, RSLOT_CENTER);
+    round_edge_slot(state, SLOT_UPPER_L2, 1, 26, RSLOT_CENTER);
+    round_edge_slot(state, SLOT_BOTTOM_L1, 2, 210, RSLOT_CENTER);
+    round_edge_slot(state, SLOT_BOTTOM_L2, 3, 228, RSLOT_CENTER);
+    round_edge_slot(state, SLOT_LEFT_L1, 4, 106, RSLOT_LEFT);
+    round_edge_slot(state, SLOT_LEFT_L2, 5, 130, RSLOT_LEFT);
+    round_edge_slot(state, SLOT_RIGHT_L1, 6, 106, RSLOT_RIGHT);
+    round_edge_slot(state, SLOT_RIGHT_L2, 7, 130, RSLOT_RIGHT);
+  } else if (is_big_digital) {
+    // Big digital: three lines above (upper 1-2 + top-left corner slot), three below (bottom 1-2 + bottom-left
+    // corner slot) and two on each side.
+    round_edge_slot(state, SLOT_UPPER_L1, 0, 4, RSLOT_CENTER);
+    round_edge_slot(state, SLOT_UPPER_L2, 1, 22, RSLOT_CENTER);
+    round_corner_slot(state, SLOT_CORNER_TL, 0, 40, RSLOT_CENTER);
+    round_corner_slot(state, SLOT_CORNER_BL, 2, 196, RSLOT_CENTER);
+    round_edge_slot(state, SLOT_BOTTOM_L1, 2, 214, RSLOT_CENTER);
+    round_edge_slot(state, SLOT_BOTTOM_L2, 3, 232, RSLOT_CENTER);
+    round_edge_slot(state, SLOT_LEFT_L1, 4, 106, RSLOT_LEFT);
+    round_edge_slot(state, SLOT_LEFT_L2, 5, 130, RSLOT_LEFT);
+    round_edge_slot(state, SLOT_RIGHT_L1, 6, 106, RSLOT_RIGHT);
+    round_edge_slot(state, SLOT_RIGHT_L2, 7, 130, RSLOT_RIGHT);
+  } else if (!is_analog) {
+    // Digital top / bar. Main complication on the sky side of the clock, one more on the screen edge on the
+    // clock's far side (BOTTOM_L2), the two-line left/right edge groups (always available) and, tied to
+    // "Side complications", two corner-slot rows per side next to the clock by the circular cut-off.
+    const int16_t H = DIGITAL_PANEL_H, bar_top = PBL_DISPLAY_HEIGHT - H;
+    const uint8_t sides = feature_layout_digital_side_mode(d->bottom_style);
+    const bool left_on = sides == 3 || sides == 4, right_on = sides == 2 || sides == 4;
+    const int16_t main_y = is_digital_top ? H - 26 : bar_top - 2;
+    round_edge_slot(state, SLOT_BOTTOM_L1, 2, main_y, RSLOT_CENTER);
+    round_edge_slot(state, SLOT_BOTTOM_L2, 3, is_digital_top ? 4 : PBL_DISPLAY_HEIGHT - 28, RSLOT_CENTER);
+    const int16_t mid_shift = is_digital_top ? 0 : -8; // keep the edge groups clear of the panel
     for (int side = 0; side < 2; side++) {
-      bool left = side == 0;
-      int first = left ? 4 : 6;
-      bool two = primitive_sequence_enabled(d->edge_line_primitive_ids[first + 1]);
-      round_edge_slot(state, left ? SLOT_LEFT_L1 : SLOT_RIGHT_L1, first, false, left, true,
-                      (two ? -(CORNER_ROW_H / 2) : 0) + cy_shift, 0, 12);
-      round_edge_slot(state, left ? SLOT_LEFT_L2 : SLOT_RIGHT_L2, first + 1, false, left, true,
-                      CORNER_ROW_H / 2 + cy_shift, 0, 12);
+      const bool left = side == 0;
+      const int first = left ? 4 : 6;
+      const int16_t y = PBL_DISPLAY_HEIGHT / 2 - CORNER_ROW_H + mid_shift + (is_digital_top ? 16 : 0);
+      round_edge_slot(state, left ? SLOT_LEFT_L1 : SLOT_RIGHT_L1, first, y, left ? RSLOT_LEFT : RSLOT_RIGHT);
+      round_edge_slot(state, left ? SLOT_LEFT_L2 : SLOT_RIGHT_L2, first + 1, y + CORNER_ROW_H, left ? RSLOT_LEFT : RSLOT_RIGHT);
     }
-    bool two = primitive_sequence_enabled(d->edge_line_primitive_ids[1]);
-    if (is_digital_top) { // outer edge = bottom of the screen
-      round_edge_slot(state, SLOT_UPPER_L1, 0, false, true, false, 0, two ? 20 + CORNER_ROW_H : 20 + CORNER_ROW_H / 2, 0);
-      round_edge_slot(state, SLOT_UPPER_L2, 1, false, true, false, 0, 20, 0);
-    } else {              // outer edge = top of the screen
-      round_edge_slot(state, SLOT_UPPER_L1, 0, true, true, false, two ? 50 : 50 + CORNER_ROW_H / 2, 0, 0);
-      round_edge_slot(state, SLOT_UPPER_L2, 1, true, true, false, 50 + CORNER_ROW_H, 0, 0);
-    }
+    const int16_t side_y1 = is_digital_top ? 34 : bar_top + 26;
+    const int16_t side_y2 = side_y1 + CORNER_ROW_H;
+    round_corner_slot(state, SLOT_CORNER_TL, 0, side_y1, RSLOT_LEFT);
+    round_corner_slot(state, SLOT_CORNER_BL, 2, side_y2, RSLOT_LEFT);
+    round_corner_slot(state, SLOT_CORNER_TR, 1, side_y1, RSLOT_RIGHT);
+    round_corner_slot(state, SLOT_CORNER_BR, 3, side_y2, RSLOT_RIGHT);
+    if (!left_on) state->slots[SLOT_CORNER_TL].active = state->slots[SLOT_CORNER_BL].active = false;
+    if (!right_on) state->slots[SLOT_CORNER_TR].active = state->slots[SLOT_CORNER_BR].active = false;
   }
 #else
   // Digital-mode-only equivalent of the 4 blocks above -- the 8 edge
@@ -304,7 +354,14 @@ void feature_layout_recompute(FeaturesState *state) {
   }
 #endif
 
-#ifndef PBL_ROUND
+#ifdef PBL_ROUND
+  if (is_analog) { // analog: the four corner slots become two lines on each side by the cut-off
+    round_corner_slot(state, SLOT_CORNER_TL, 0, 52, RSLOT_LEFT);
+    round_corner_slot(state, SLOT_CORNER_TR, 1, 52, RSLOT_RIGHT);
+    round_corner_slot(state, SLOT_CORNER_BL, 2, 184, RSLOT_LEFT);
+    round_corner_slot(state, SLOT_CORNER_BR, 3, 184, RSLOT_RIGHT);
+  }
+#else
   // Corners always just draw whatever d->corner_primitive_ids[] says, for
   int16_t top_corner_shift = is_digital_top ? DIGITAL_PANEL_H : 0;
   state->slots[SLOT_CORNER_TL] = (FeatureSlot){

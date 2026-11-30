@@ -3,6 +3,7 @@
 #include "./feature_slot.h"
 #include "./feature_render.h"
 #include "../fonts/font_lookup.h"
+#include "./feature_icon_assets.h"
 
 // The feature layer is intentionally thin. Feature layout, value resolution,
 
@@ -18,6 +19,7 @@ static void features_layer_update_proc(Layer *layer, GContext *ctx) {
     feature_render_draw_slot(ctx, bounds, &state->slots[i], font, font_h, font_offset,
                              state->data->outline_style, state->data->icon_style);
   }
+  feature_icon_assets_end_paint();   // the icon atlases are only kept for one paint
 }
 
 Layer *features_layer_create(GRect frame) {
