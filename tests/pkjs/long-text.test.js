@@ -28,3 +28,16 @@ test('partOfKey reads the ~N suffix', () => {
   const out = run("console.log(JSON.stringify([m.partOfKey('a|b|c|d'), m.partOfKey('a|b|c|d~2'), m.partOfKey('a|b|c|d#1~3')]))");
   assert.deepStrictEqual(out, [1, 2, 3]);
 });
+
+test('scroll-on-shake ticker text: one unpadded line, capped, flagged record', () => {
+  const pm = require('../../src/pkjs/plugins/plugin-manager');
+  const t = pm.tickerText('Heavy rain expected tonight with strong winds and hail');
+  assert.ok(t.length <= pm.TICKER_MAX);
+  assert.strictEqual(t.slice(0, 20), 'Heavy rain expected ');
+  assert.ok(!/  /.test(t));
+  assert.strictEqual(pm.tickerText(''), '--');
+  const ps = require('../../src/pkjs/comms/phone-slots');
+  const rec = ps._recordBytes({ text: t, color: 0, flags: ps.FLAGS.MAIN | ps.FLAGS.TICKER });
+  assert.strictEqual(rec[0], 0x22);
+  assert.strictEqual(rec[2], t.length);
+});

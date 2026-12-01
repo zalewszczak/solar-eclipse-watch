@@ -3,6 +3,7 @@
 #include "../data/eclipse_data.h"
 #include "../power/battery_saver.h"
 #include "./input.h"
+#include "../features/primitives/text_ticker.h"
 #include "../features/feature_controller.h"
 #include "../rendering/background/background_layer.h"
 #include "../comms/comms.h"
@@ -252,6 +253,7 @@ static void tap_handler(AccelAxisType axis, int32_t direction) {
   else s_label_timer = app_timer_register(reveal_ms, hide_labels_callback, NULL);
   maybe_start_shake_animation();
   maybe_start_compass_feature();
+  if (s_callbacks.text_ticker_refresh) text_ticker_shake(s_data, s_callbacks.text_ticker_refresh, s_callbacks.context);
 }
 
 void input_init(EclipseData *data, InputCallbacks callbacks, void *context) {
@@ -260,6 +262,7 @@ void input_init(EclipseData *data, InputCallbacks callbacks, void *context) {
 }
 
 void input_deinit(void) {
+  text_ticker_deinit();
   accel_tap_service_unsubscribe();
   if (s_compass_service_subscribed) {
     compass_service_unsubscribe();

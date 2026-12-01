@@ -106,12 +106,18 @@ static void input_compass_feature_refresh_handler(void *context) {
   if (layout_controller_features_layer()) features_layer_refresh_primitive(layout_controller_features_layer(), PRIM_COMPASS_DIR_TEXT);
 }
 
+static void input_text_ticker_refresh_handler(void *context) {
+  (void)context;
+  if (layout_controller_features_layer()) features_layer_refresh_primitive(layout_controller_features_layer(), PRIM_PHONE_SLOT);
+}
+
 const InputCallbacks *watchface_ui_input_callbacks(void) {
   static const InputCallbacks callbacks = {
     .wake = input_wake_handler,
     .labels_changed = input_labels_changed,
     .animation_frame = input_animation_frame_handler,
     .compass_feature_refresh = input_compass_feature_refresh_handler,
+    .text_ticker_refresh = input_text_ticker_refresh_handler,
     .context = NULL,
   };
   return &callbacks;

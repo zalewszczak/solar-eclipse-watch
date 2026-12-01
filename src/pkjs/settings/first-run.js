@@ -18,17 +18,14 @@ var STATE_KEY = 'FIRST_RUN_STATE';
 // Keys every settings save writes: any of them present means settings exist already.
 var SAVED_PROBE_KEYS = ['CONFIG_CUSTOM_BG', 'CONFIG_BIG_ANALOG_MARKER_STYLE', 'CONFIG_UPDATE_MINS', 'CONFIG_TEMP_UNIT'];
 
-// The four slots the preferred complications go into, in order: upper-middle line 2,
-// bottom-middle line 1, then the first line on the left and on the right.
+// The two slots the preferred complications go into, in order: upper-middle line 2 and bottom-middle line 1
+// (every layout has them). The side and corner slots are NOT filled on a fresh install: a layout that does not use
+// them would hold hidden content; "Load user preferences" in the settings page fills every slot on request.
 var COMPLICATION_SLOTS = [
   { slot: 'UPPER_MIDDLE_LINE2', contents: ['CONFIG_UPPER_MIDDLE_LINE2_CONTENT_ANALOG', 'CONFIG_UPPER_MIDDLE_LINE2_CONTENT_DIGITAL'],
     prims: ['CONFIG_UPPER_MIDDLE_LINE2_CUSTOM_PRIMS_ANALOG', 'CONFIG_UPPER_MIDDLE_LINE2_CUSTOM_PRIMS_DIGITAL'] },
   { slot: 'BOTTOM_MIDDLE_LINE1', contents: ['CONFIG_BOTTOM_MIDDLE_LINE1_CONTENT_ANALOG', 'CONFIG_BOTTOM_MIDDLE_LINE1_CONTENT_DIGITAL'],
-    prims: ['CONFIG_BOTTOM_MIDDLE_LINE1_CUSTOM_PRIMS_ANALOG', 'CONFIG_BOTTOM_MIDDLE_LINE1_CUSTOM_PRIMS_DIGITAL'] },
-  { slot: 'MIDDLE_LEFT_LINE1', contents: ['CONFIG_MIDDLE_LEFT_LINE1_CONTENT_ANALOG', 'CONFIG_MIDDLE_LEFT_LINE1_CONTENT_DIGITAL'],
-    prims: ['CONFIG_MIDDLE_LEFT_LINE1_CUSTOM_PRIMS_ANALOG', 'CONFIG_MIDDLE_LEFT_LINE1_CUSTOM_PRIMS_DIGITAL'] },
-  { slot: 'MIDDLE_RIGHT_LINE1', contents: ['CONFIG_MIDDLE_RIGHT_LINE1_CONTENT_ANALOG', 'CONFIG_MIDDLE_RIGHT_LINE1_CONTENT_DIGITAL'],
-    prims: ['CONFIG_MIDDLE_RIGHT_LINE1_CUSTOM_PRIMS_ANALOG', 'CONFIG_MIDDLE_RIGHT_LINE1_CUSTOM_PRIMS_DIGITAL'] }
+    prims: ['CONFIG_BOTTOM_MIDDLE_LINE1_CUSTOM_PRIMS_ANALOG', 'CONFIG_BOTTOM_MIDDLE_LINE1_CUSTOM_PRIMS_DIGITAL'] }
 ];
 var PLUGIN_CONTENT_FIRST = 200; // content ids 200-211 = plugin text slots 0-11
 

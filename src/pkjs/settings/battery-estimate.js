@@ -333,7 +333,7 @@ function estimateBatteryUsage(s, env) {
   if (contentIds[36] || hasPrim(env.aqiPrims || [])) { extras++; extraNames.push('air quality'); }
   if (contentIds[83] || hasPrim(env.issPrims || [])) { extras++; extraNames.push('ISS passes'); }
   if (contentIds[84] || hasPrim(env.auroraPrims || [])) { extras++; extraNames.push('aurora'); }
-  if (contentIds[242] || contentIds[243] || hasPrim(env.forecastPrims || [])) { extras++; extraNames.push('hourly forecast'); }
+  if (contentIds[242] || contentIds[243] || contentIds[248] || contentIds[249] || hasPrim(env.forecastPrims || [])) { extras++; extraNames.push('hourly forecast'); }
   if (extras) add('refresh_extra', 'Extra downloads', refresh * K.EXTRA_SOURCE * extras,
       'Each refresh also downloads ' + extraNames.join(', ') + '.');
 

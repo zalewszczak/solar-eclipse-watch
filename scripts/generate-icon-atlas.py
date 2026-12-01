@@ -11,7 +11,7 @@ icons line up with the text next to them. The shift is measured on the 'simple' 
 
 Outputs:
     resources/images/atlas_{simple,hollow,fullcolor}.png
-    src/c/generated/icon_atlas.h        ICON_CELL_* indices
+    src/c/generated/icon_atlas.h        ICON_CELL_* indices, plus ICON_FULLCOLOR_RIM_LIGHT_MASK (see rim_is_light())
 
 Run it (node scripts/generate-all.js does) after editing or adding an icon PNG, then rebuild.
 To add an icon: put <name>.png into every style folder, append its name to CELLS (only ever append, or reorder
@@ -33,6 +33,35 @@ CELLS = [
     'planets', 'saturn_ring', 'iss', 'aurora',
 ]
 STYLES = ['simple', 'hollow', 'fullcolor']
+
+# bit i = cell i has a light rim in its full color art; filled by build()
+FULLCOLOR_LIGHT_MASK = [0]
+
+
+def rim_is_light(im):
+    """True when the rim of a full color icon is light, so its outline has to be black (else white).
+
+    The outline is drawn right around the art, so what it has to contrast with is the art's rim: the opaque pixels
+    that touch a transparent pixel (or the cell edge). Same 2-bit luma as feature_render_contrasting_outline_color()
+    in C (r*3 + g*6 + b, 0..30, light from 9 up), averaged over the rim."""
+    px = im.load()
+    w, h = im.size
+    total = n = 0
+    for y in range(h):
+        for x in range(w):
+            r, g, b, a = px[x, y]
+            if a < 128:
+                continue
+            edge = False
+            for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                nx, ny = x + dx, y + dy
+                if nx < 0 or ny < 0 or nx >= w or ny >= h or px[nx, ny][3] < 128:
+                    edge = True
+                    break
+            if edge:
+                total += int(round(r / 85.0)) * 3 + int(round(g / 85.0)) * 6 + int(round(b / 85.0))
+                n += 1
+    return n > 0 and total / float(n) >= 9
 
 
 def load(style, name):
@@ -56,6 +85,8 @@ def build(style):
     atlas = Image.new('RGBA', (CELL_W, CELL_H * len(CELLS)), (0, 0, 0, 0))
     for i, name in enumerate(CELLS):
         im = load(style, name)
+        if style == 'fullcolor' and rim_is_light(im):
+            FULLCOLOR_LIGHT_MASK[0] |= 1 << i
         if style != 'fullcolor':
             px = im.load()
             for y in range(im.height):
@@ -77,6 +108,12 @@ def write_header():
     for i, name in enumerate(CELLS):
         lines.append('  ICON_CELL_%s = %d,' % (name.upper(), i))
     lines += ['  ICON_CELL_COUNT = %d,' % len(CELLS), '};', '']
+    if len(CELLS) > 64:
+        sys.exit('more than 64 icon cells: widen ICON_FULLCOLOR_RIM_LIGHT_MASK')
+    lines += [
+        '// Bit i = the rim of the full color art of cell i is light, so its outline is black (else white): the outline',
+        '// has to contrast with the art, not with the text color. See rim_is_light().',
+        '#define ICON_FULLCOLOR_RIM_LIGHT_MASK 0x%016xULL' % FULLCOLOR_LIGHT_MASK[0], '']
     out = os.path.join(ROOT, 'src', 'c', 'generated', 'icon_atlas.h')
     with open(out, 'w') as f:
         f.write('\n'.join(lines))

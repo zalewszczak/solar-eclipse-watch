@@ -1,4 +1,5 @@
 #include "./primitive_resolver.h"
+#include "./text_ticker.h"
 #include "../feature_colors.h"
 #include "../feature_rules.h"
 #include "../feature_color_helpers.h"
@@ -76,9 +77,18 @@ static void resolve_phone_slot(PrimitiveResolved *out, const EclipseData *data, 
     resolve_icon(out, s[2], (int16_t)(s[3] | (s[4] << 8)), (s[0] & PHONE_SLOT_FLAG) != 0, color);
   } else {
     uint8_t len = s[2];
+    const uint8_t *txt = s + 3;
+    if ((s[0] & PHONE_SLOT_TICKER) && len > TEXT_TICKER_WINDOW) {
+      // Long text: a 15-character window onto it, slid along by text_ticker (line 1 while idle).
+      uint8_t off = text_ticker_offset();
+      if (off > len - TEXT_TICKER_WINDOW) off = len - TEXT_TICKER_WINDOW;
+      txt += off;
+      len = TEXT_TICKER_WINDOW;
+    }
     if (len > sizeof(out->text) - 1) len = sizeof(out->text) - 1;
     out->kind = (s[0] & PHONE_SLOT_PUNCT) ? PRIMITIVE_KIND_PUNCT : PRIMITIVE_KIND_TEXT;
-    memcpy(out->text, s + 3, len);
+    memcpy(out->text, txt, len);
+    while (len > 0 && out->text[len - 1] == ' ') len--; // idle line 1 is padded to 15 characters
     out->text[len] = '\0';
     out->dynamic_color = color;
   }

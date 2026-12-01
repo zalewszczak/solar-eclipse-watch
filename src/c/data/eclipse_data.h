@@ -79,6 +79,7 @@ typedef enum {
 #define PHONE_SLOT_FORCE  0x04  // always draw in `colour`, whatever the colour mode (errors, N/A grey)
 #define PHONE_SLOT_PUNCT  0x08  // text record laid out tightly (units, punctuation)
 #define PHONE_SLOT_FLAG   0x10  // icon record: aux_flag (night, charging, unknown, crossed out ...)
+#define PHONE_SLOT_TICKER 0x20  // text record: up to 45 characters, shown through a 15-character window that scrolls on shake
 #define PHONE_SLOT_END    0xFF
 #define PHONE_SLOTS_BYTES 320
 

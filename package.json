@@ -48,35 +48,143 @@
     "usesPermissions": [
       {
         "name": "Location",
-        "reason": "To find your position for sunrise and sunset, the sky, eclipse times and local weather"
+        "reason": "Reads your position for sunrise and sunset, the sky, eclipse times and local weather. It is never shared or stored beyond your phone."
       },
       {
         "name": "Calendar",
-        "reason": "To show your upcoming events in complications",
+        "reason": "Shows your upcoming events in complications. Optional: without it the calendar complications stay empty.",
         "required": false
       },
       {
         "name": "ReadMusic",
-        "reason": "To show the playing track and its progress in complications",
+        "reason": "Shows the playing track and its progress in complications. Optional: without it the music complication stays empty.",
         "required": false
       },
       {
         "name": "Internet",
-        "reason": "To fetch weather, air quality, aurora, ISS and flight data, geocode place names, load fonts for the settings page and show the donate button",
+        "reason": "Reads the weather, cloud cover and forecasts for your location (Open-Meteo, no account needed).",
         "parameters": {
           "domains": [
-            "api.open-meteo.com",
-            "air-quality-api.open-meteo.com",
-            "services.swpc.noaa.gov",
-            "celestrak.org",
-            "nominatim.openstreetmap.org",
-            "api.openweathermap.org",
-            "opensky-network.org",
-            "fonts.googleapis.com",
-            "fonts.gstatic.com",
-            "fonts.cdnfonts.com",
-            "static.wfonts.com",
-            "www.paypal.com",
+            "api.open-meteo.com"
+          ]
+        }
+      },
+      {
+        "name": "Internet",
+        "reason": "Reads the air quality for your location (Open-Meteo). Only used by the air quality complication.",
+        "required": false,
+        "parameters": {
+          "domains": [
+            "air-quality-api.open-meteo.com"
+          ]
+        }
+      },
+      {
+        "name": "Internet",
+        "reason": "Reads the geomagnetic Kp index (aurora chance) from NOAA. Only used by the aurora complication.",
+        "required": false,
+        "parameters": {
+          "domains": [
+            "services.swpc.noaa.gov"
+          ]
+        }
+      },
+      {
+        "name": "Internet",
+        "reason": "Reads the ISS orbit from CelesTrak. Only used by the ISS complications.",
+        "required": false,
+        "parameters": {
+          "domains": [
+            "celestrak.org"
+          ]
+        }
+      },
+      {
+        "name": "Internet",
+        "reason": "Looks up the name of your place and searches for places in settings (OpenStreetMap). Optional: the place name stays empty without it.",
+        "required": false,
+        "parameters": {
+          "domains": [
+            "nominatim.openstreetmap.org"
+          ]
+        }
+      },
+      {
+        "name": "Internet",
+        "reason": "Reads weather from OpenWeatherMap, only when you choose it and enter your own API key in settings.",
+        "required": false,
+        "parameters": {
+          "domains": [
+            "api.openweathermap.org"
+          ]
+        }
+      },
+      {
+        "name": "Internet",
+        "reason": "Reads nearby flights (OpenSky Network). Only used by the flights display.",
+        "required": false,
+        "parameters": {
+          "domains": [
+            "opensky-network.org"
+          ]
+        }
+      },
+      {
+        "name": "Internet",
+        "reason": "Loads the font list shown in the settings page's font picker (Google Fonts). Optional: the page works with default fonts without it.",
+        "required": false,
+        "parameters": {
+          "domains": [
+            "fonts.googleapis.com"
+          ]
+        }
+      },
+      {
+        "name": "Internet",
+        "reason": "Delivers the font files for the settings page font picker (Google Fonts). Optional: cosmetic only.",
+        "required": false,
+        "parameters": {
+          "domains": [
+            "fonts.gstatic.com"
+          ]
+        }
+      },
+      {
+        "name": "Internet",
+        "reason": "Extra font previews in the settings page. Optional: cosmetic only.",
+        "required": false,
+        "parameters": {
+          "domains": [
+            "fonts.cdnfonts.com"
+          ]
+        }
+      },
+      {
+        "name": "Internet",
+        "reason": "Extra font previews in the settings page. Optional: cosmetic only.",
+        "required": false,
+        "parameters": {
+          "domains": [
+            "static.wfonts.com"
+          ]
+        }
+      },
+      {
+        "name": "Internet",
+        "reason": "Opens the donate page from the settings page. Optional.",
+        "required": false,
+        "parameters": {
+          "domains": [
+            "www.paypal.com"
+          ]
+        }
+      },
+      {
+        "name": "Internet",
+        "reason": "Images of the donate button in the settings page. Optional: cosmetic only.",
+        "required": false,
+        "parameters": {
+          "domains": [
             "www.paypalobjects.com"
           ]
         }

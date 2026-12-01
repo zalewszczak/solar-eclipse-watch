@@ -991,6 +991,26 @@ var CORNER_CATEGORIES = [
         "id": 95,
         "label": "Weather in 3 days",
         "preview": "(3d) 20C"
+      },
+      {
+        "id": 242,
+        "label": "Rain outlook (rain only): icon + next rain",
+        "preview": "(rain) 30% in 3H"
+      },
+      {
+        "id": 243,
+        "label": "Rain outlook (rain only): next rain",
+        "preview": "30% in 3H"
+      },
+      {
+        "id": 248,
+        "label": "Precipitation outlook (rain, snow, sleet): icon + next",
+        "preview": "(rain) 30% snow in 3H"
+      },
+      {
+        "id": 249,
+        "label": "Precipitation outlook (rain, snow, sleet): next",
+        "preview": "30% snow in 3H"
       }
     ]
   },

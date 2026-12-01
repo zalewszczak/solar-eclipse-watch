@@ -227,6 +227,8 @@ function pluginScript(current, platformSuffix) {
 '  var prov = document.getElementById(dataSel.id + "Prov");\n' +
 '  if (prov) prov.style.display = "none";\n' +'  var ln = document.getElementById(dataSel.id + "Line");\n' +
 '  if (ln) ln.style.display = "none";\n' +
+'  var lb = document.getElementById(dataSel.id + "LineScrollBox");\n' +
+'  if (lb) lb.style.display = "none";\n' +
 
 '}\n' +
 'var PLUGIN_LINE = {};\n' +
@@ -248,7 +250,7 @@ function pluginScript(current, platformSuffix) {
 '  return bslot >= 0 ? String(content ? PLUGIN_CONTENT_FIRST + bslot : bslot) : null;\n' +
 '}\n' +
 'function pluginMarkPartSlots(seen, baseKey) {\n' +
-'  for (var part = 1; part <= 3; part++) { var ps = pluginSlotOf(part > 1 ? baseKey + "~" + part : baseKey); if (ps >= 0) seen[ps] = true; }\n' +
+'  [1, 2, 3, PLUGIN_SCROLL_PART].forEach(function (part) { var ps = pluginSlotOf(part > 1 ? baseKey + "~" + part : baseKey); if (ps >= 0) seen[ps] = true; });\n' +
 '}\n' +
 'function pluginLineSelect(dataSel) {\n' +
 '  var id = dataSel.id + "Line";\n' +
@@ -263,6 +265,17 @@ function pluginScript(current, platformSuffix) {
 '    line.style.display = "none";\n' +
 '    line.onchange = function () { pluginLineChanged(dataSel); };\n' +
 '    dataSel.parentNode.insertBefore(line, dataSel.nextSibling);\n' +
+'    if (PLUGIN_CAN_SCROLL) {\n' +
+'      var box = document.createElement("div");\n' +
+'      box.id = id + "ScrollBox";\n' +
+'      box.className = "plugin-scroll-box";\n' +
+'      if (dataSel.parentNode && dataSel.parentNode.className.indexOf("composer-row") >= 0) box.style.flex = "1 1 100%";\n' +
+'      box.style.display = "none";\n' +
+'      box.innerHTML = "<label><input type=\\"checkbox\\" id=\\"" + id + "Scroll\\"> Scroll the whole text on shake</label>" +\n' +
+'        "<div class=\\"plugin-scroll-warn\\">&#9888; Works best with a monospaced complication font. The text starts moving 0.7 s after the shake, one character every 0.25 s: set the shake animation duration to 6 s or more for two lines of text, 9 s or more for three.</div>";\n' +
+'      line.parentNode.insertBefore(box, line.nextSibling);\n' +
+'      box.getElementsByTagName("input")[0].onchange = function () { pluginScrollChanged(dataSel); };\n' +
+'    }\n' +
 '  }\n' +
 '  return line;\n' +
 '}\n' +
@@ -278,22 +291,35 @@ function pluginScript(current, platformSuffix) {
 '}\n' +
 'function pluginSyncLine(dataSel) {\n' +
 '  var line = pluginLineSelect(dataSel);\n' +
+'  var box = document.getElementById(line.id + "ScrollBox");\n' +
 '  var base = dataSel.style.display === "none" || dataSel.disabled ? "" : pluginBaseKeyOfValue(dataSel);\n' +
 '  var src = base ? pluginSourceByKey(base) : null;\n' +
-'  if (!src || !pluginSourceSplits(src)) { line.style.display = "none"; return; }\n' +
+'  if (!src || !pluginSourceSplits(src)) { line.style.display = "none"; if (box) box.style.display = "none"; return; }\n' +
 '  line.style.display = "";\n' +
-'  line.value = String(pluginLineOf(dataSel.id, base));\n' +
+'  var part = pluginLineOf(dataSel.id, base), scrolling = part === PLUGIN_SCROLL_PART;\n' +
+'  line.value = scrolling ? "1" : String(part);\n' +
+'  line.disabled = scrolling;\n' +
+'  if (box) { box.style.display = ""; document.getElementById(line.id + "Scroll").checked = scrolling; }\n' +
 '}\n' +
-'function pluginLineChanged(dataSel) {\n' +
+'function pluginApplyPart(dataSel, part) {\n' +
 '  var line = pluginLineSelect(dataSel), content = dataSel.id === "slotEditContent";\n' +
 '  var base = pluginBaseKeyOfValue(dataSel);\n' +
 '  if (!base) return;\n' +
-'  var part = parseInt(line.value, 10) || 1;\n' +
 '  var slot = pluginAllocSlot(part > 1 ? base + "~" + part : base);\n' +
-'  if (slot < 0) { alert(pluginUnavailableText()); line.value = String(pluginLineOf(dataSel.id, base)); return; }\n' +
+'  if (slot < 0) { alert(pluginUnavailableText()); pluginSyncLine(dataSel); return; }\n' +
 '  PLUGIN_LINE[dataSel.id + "|" + base] = part;\n' +
 '  if (dataSel.selectedIndex >= 0) dataSel.options[dataSel.selectedIndex].value = String(content ? PLUGIN_CONTENT_FIRST + slot : slot);\n' +
+'  pluginSyncLine(dataSel);\n' +
 '  if (dataSel.onchange) dataSel.onchange();\n' +
+'}\n' +
+'function pluginLineChanged(dataSel) {\n' +
+'  pluginApplyPart(dataSel, parseInt(pluginLineSelect(dataSel).value, 10) || 1);\n' +
+'}\n' +
+// ticking the box resets the line choice to 1 and greys the dropdown out; unticking goes back to line 1
+'function pluginScrollChanged(dataSel) {\n' +
+'  var line = pluginLineSelect(dataSel);\n' +
+'  var on = document.getElementById(line.id + "Scroll").checked;\n' +
+'  pluginApplyPart(dataSel, on ? PLUGIN_SCROLL_PART : 1);\n' +
 '}\n' +
 'function pluginParamOptions(providerKey, dataSelId) {\n' +
 '  var out = [], seen = {};\n' +
@@ -393,7 +419,9 @@ function pluginScript(current, platformSuffix) {
 '  if (p.weather && categoryId === "weather") msgs.push("The Pebble weather plugin was denied access. Allow it in the Pebble app (Settings > Plugins), otherwise the built-in weather source is used.");\n' +
 '  if (p.music && MUSIC_IDS[id]) msgs.push("Music access was denied for the Pebble music plugin, so this stays empty. Allow it in the Pebble app (Settings > Plugins). Music works on Android only.");\n' +
 '  if (p.calendar && CALENDAR_IDS[id]) msgs.push("Calendar access was denied for the Pebble calendar plugin, so this stays empty. Allow it in the Pebble app (Settings > Plugins).");\n' +
-'  if (id === "242" || id === "243") msgs.push("The rain outlook relies heavily on fresh forecast data: it is only recalculated when the phone sends a weather update. For accurate \\"in N hours\\" values set the weather update interval to at most 1 hour.");\n' +
+'  if (id === "242" || id === "243") msgs.push("Rain outlook only looks at RAIN: snow is ignored (a rain and snow mix is named sleet). Use Precipitation outlook for every kind.");\n' +
+'  if (id === "248" || id === "249") msgs.push("Precipitation outlook looks at ANY precipitation (rain, snow, sleet) and names the kind when it is not plain rain. Use Rain outlook for rain only.");\n' +
+'  if (id === "242" || id === "243" || id === "248" || id === "249") msgs.push("The outlook relies heavily on fresh forecast data: it is only recalculated when the phone sends a weather update. For accurate \\"in N hours\\" values set the weather update interval to at most 1 hour.");\n' +
 '  if (p.phone && PHONE_IDS[id]) msgs.push("The Pebble phone plugin was denied access, so the phone battery is unavailable. Allow it in the Pebble app (Settings > Plugins).");\n' +
 '  if (categoryId === "plugins") { var bad = []; for (k in p) if (k.indexOf("plugin:") === 0) bad.push(k.slice(7)); if (bad.length) msgs.push("Access was denied for: " + bad.join(", ") + ". Those slots show \\"No access\\" until you allow them in the Pebble app (Settings > Plugins)."); }\n' +
 '  return msgs;\n' +

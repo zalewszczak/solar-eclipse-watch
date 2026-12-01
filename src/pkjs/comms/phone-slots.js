@@ -19,7 +19,8 @@ var wn = require('../weather/weather-normalize');
 var fd = require('../astronomy/feature-display');
 var gcolor = require('./gcolor');
 
-var ICON = 0x01, MAIN = 0x02, FORCE = 0x04, PUNCT = 0x08, FLAG = 0x10, END = 0xFF;
+var ICON = 0x01, MAIN = 0x02, FORCE = 0x04, PUNCT = 0x08, FLAG = 0x10, TICKER = 0x20, END = 0xFF;
+var MAX_TICKER = 45;               // a TICKER record carries up to three 15-character lines; the watch shows a 15-character window
 var MAX_TEXT = 19;                 // PrimitiveResolved.text is 20 bytes, NUL included
 var MISSING = 255;                 // slot number meaning "no record" (the watch draws a grey "--")
 var SNAP_KEY = 'LAST_PHONE_DATA';
@@ -88,7 +89,8 @@ function applyWeather(d) {
     if (Array.isArray(e.forecastCondition)) snap.fcc = e.forecastCondition.slice(0, 15);
     if (Array.isArray(e.forecastCloud)) snap.fcl = e.forecastCloud.slice(0, 15);
     if (Array.isArray(e.forecastRainPct)) snap.fcr = e.forecastRainPct.slice(0, 15);
-    if (e.rainHourly && Array.isArray(e.rainHourly.rain) && isNum(e.rainHourly.start)) snap.rh = { start: e.rainHourly.start, rain: e.rainHourly.rain.slice(0, 90) };
+    if (e.rainHourly && Array.isArray(e.rainHourly.rain) && isNum(e.rainHourly.start)) snap.rh = { start: e.rainHourly.start, rain: e.rainHourly.rain.slice(0, 90),
+      precip: (e.rainHourly.precip || e.rainHourly.rain).slice(0, 90), kind: (e.rainHourly.kind || []).slice(0, 90) };
   }
   var a = d.astro;
   if (a) {
@@ -122,6 +124,11 @@ function applyInvalid(code) { snap.errorCode = code || 0; save(); }
 
 // ---- record builders ------------------------------------------------------------------------------------------
 
+// Long text that scrolls on shake (a ticker): collapsed to one unpadded line; short text stays a plain record.
+function scrollT(text, color) {
+  var t = String(text).replace(/\s+/g, ' ').trim();
+  return t.length > 15 ? T(t, color, MAIN | TICKER) : T(t, color, MAIN);
+}
 function T(text, color, flags) { return { text: String(text), color: color, flags: flags || 0 }; }
 function I(kind, aux, color, flags) { return { icon: true, kind: kind, aux: aux | 0, color: color, flags: flags || 0 }; }
 // A value that is not known: grey "N/A" / grey glyph in every colour mode.
@@ -294,29 +301,37 @@ function forecastConditionIcon(c, i) {
   }
   return I(14, wn.weatherIconCategory(cond, cloud), wn.weatherConditionColorByte(cond, cloud, rain), night ? FLAG : 0);
 }
-// Rain outlook ("30% in 3 hours", "No rain for 2 days") from the hourly rain chance; shown by the forecast icon
-// primitive with aux 31 and the plugin-text primitive with aux 16, so no new primitive is needed.
-var RAIN_OUTLOOK_ICON = 31, RAIN_OUTLOOK_TEXT = 16, RAIN_MIN_PCT = 30;
-function rainOutlook(s) {
+// Rain outlook ("30% in 3H", "No rain for 2D") counts rain only (snow hours are ignored; a rain and snow mix is
+// named "sleet"). Precipitation outlook ("30% snow in 3H", "Dry for 2D") counts any kind of precipitation and names
+// the kind when it is not plain rain. Both are shown by the forecast icon primitive (aux 31 / 32) and the plugin-text
+// primitive (aux 16 / 17), filled here, so the watch never knows what it displays.
+var RAIN_OUTLOOK_ICON = 31, RAIN_OUTLOOK_TEXT = 16, PRECIP_OUTLOOK_ICON = 32, PRECIP_OUTLOOK_TEXT = 17, RAIN_MIN_PCT = 30;
+var KIND_NAMES = ['', 'snow ', 'sleet '];
+function outlook(s, anyKind) {
   var rh = s.rh;
-  if (!rh || !isNum(rh.start) || !rh.rain.length) return null;
+  var arr = rh && (anyKind ? (rh.precip || rh.rain) : rh.rain);
+  if (!rh || !isNum(rh.start) || !arr || !arr.length) return null;
   var first = Math.max(0, Math.floor((Date.now() - rh.start) / 3600000)); // the hour that contains "now"
   var avail = 0, i;
-  for (i = first; i < rh.rain.length; i++) {
-    if (!isNum(rh.rain[i])) break;
+  for (i = first; i < arr.length; i++) {
+    if (!isNum(arr[i])) break;
     avail++;
-    if (rh.rain[i] >= RAIN_MIN_PCT) {
-      var h = i - first, pct = rh.rain[i];
-      var when = h === 0 ? 'now' : (h < 48 ? 'in ' + h + (h === 1 ? ' hour' : ' hours') : 'in ' + Math.floor(h / 24) + ' days');
-      return { text: pct + '% ' + when, color: wn.percentGradientColorByte(pct) };
+    if (arr[i] >= RAIN_MIN_PCT) {
+      var h = i - first, pct = arr[i], kind = rh.kind && rh.kind[i] || 0;
+      var when = h === 0 ? 'now' : (h < 48 ? 'in ' + h + 'H' : 'in ' + Math.floor(h / 24) + 'D');
+      var name = (anyKind || kind === 2) ? KIND_NAMES[kind] || '' : '';
+      return { text: pct + '% ' + name + when, color: wn.percentGradientColorByte(pct) };
     }
   }
   if (avail < 6) return null;
-  var days = Math.floor(avail / 24);
-  return { text: days >= 1 ? 'No rain for ' + days + (days === 1 ? ' day' : ' days') : 'No rain for ' + avail + ' h', color: wn.percentGradientColorByte(0) };
+  var days = Math.floor(avail / 24), none = anyKind ? 'Dry for ' : 'No rain for ';
+  return { text: none + (days >= 1 ? days + 'D' : avail + 'H'), color: wn.percentGradientColorByte(0) };
 }
+function rainOutlook(s) { return outlook(s, false); }
+function precipOutlook(s) { return outlook(s, true); }
 function forecastRule(isIcon) {
   return function (c, aux) {
+    if (isIcon && aux === PRECIP_OUTLOOK_ICON) { var po = precipOutlook(c.s); return po ? I(5, 0, po.color) : na(true, 5); }
     if (isIcon && aux === RAIN_OUTLOOK_ICON) { var ro = rainOutlook(c.s); return ro ? I(5, 0, ro.color) : na(true, 5); }
     if (isIcon && aux >= 16 && aux <= 30) return forecastConditionIcon(c, aux - 16);
     if (aux >= 15) return null;
@@ -389,9 +404,11 @@ rule(PRIM.PRIM_AURORA_KP_VALUE, auroraRule(false, true));
 rule(PRIM.PRIM_PLUGIN_TEXT, function (c, aux) {
   if (aux === CAL_ICON) return I(39, 0, WHITE, MAIN);
   if (aux >= CAL_START && aux <= CAL_END) return calendarText(c, aux);
-  if (aux === RAIN_OUTLOOK_TEXT) { var ro = rainOutlook(c.s); return ro ? T(ro.text, ro.color) : na(false); }
+  if (aux === RAIN_OUTLOOK_TEXT) { var ro = rainOutlook(c.s); return ro ? scrollT(ro.text, ro.color) : na(false); }
+  if (aux === PRECIP_OUTLOOK_TEXT) { var po = precipOutlook(c.s); return po ? scrollT(po.text, po.color) : na(false); }
   if (aux >= 12) return null;
   var t = c.plugins && c.plugins[aux];
+  if (t && t.length > 15 && c.pluginScroll && c.pluginScroll[aux]) return T(t, WHITE, MAIN | TICKER);
   return T(t ? t : '--', WHITE, MAIN); // a blank (' ') is a later line of a long text that has run out: draws nothing
 });
 function phoneRule(isIcon) {
@@ -408,7 +425,7 @@ rule(PRIM.PRIM_PHONE_BATTERY_TEXT, phoneRule(false));
 rule(PRIM.PRIM_MEDIA_TITLE_TEXT, function (c, aux) { // aux 0 = title, 1 = artist
   var m = c.music || { state: 0, title: '', artist: '' };
   var t = aux ? m.artist : m.title;
-  return T(t ? t : (m.state ? '--' : 'No music'), WHITE, MAIN);
+  return scrollT(t ? t : (m.state ? '--' : 'No music'), WHITE);
 });
 
 // Calendar (Pebble calendar plugin): the first event that has not ended yet, 24 h clock like the other times.
@@ -426,14 +443,14 @@ function calendarText(c, aux) {
   if (!e) return T(aux === CAL_NAME ? 'No events' : '--', WHITE, MAIN);
   if (aux === CAL_START) return T(hhmm(e.start), WHITE, MAIN);
   if (aux === CAL_END) return T(hhmm(e.end), WHITE, MAIN);
-  return T(e.title || 'Event', WHITE, MAIN);
+  return scrollT(e.title || 'Event', WHITE);
 }
 
 // ---- encoding ---------------------------------------------------------------------------------------------------
 
-function utf8(str, maxBytes) {
+function utf8(str, maxBytes, keepSpaces) {
   var out = [];
-  str = String(str).replace(/\s+/g, ' ').trim();
+  str = keepSpaces ? String(str) : String(str).replace(/\s+/g, ' ').trim(); // a ticker is already collapsed
   for (var i = 0; i < str.length; i++) {
     var c = str.charCodeAt(i);
     if (c >= 0xD800 && c <= 0xDBFF) { i++; c = 63; }
@@ -449,7 +466,7 @@ function utf8(str, maxBytes) {
 
 function recordBytes(r) {
   if (r.icon) return [r.flags | ICON, r.color & 255, r.kind & 255, r.aux & 255, (r.aux >> 8) & 255];
-  var b = utf8(r.text, MAX_TEXT);
+  var tk = (r.flags & TICKER) !== 0, b = utf8(r.text, tk ? MAX_TICKER : MAX_TEXT, tk);
   return [r.flags & 0x7F, r.color & 255, b.length].concat(b);
 }
 
@@ -466,6 +483,7 @@ function liveContext() {
     s: snap,
     u: { temp: codecs.tempUnitCode(), wind: codecs.windSpeedUnitCode(), aqi: codecs.aqiUnitCode(), alt: codecs.altitudeUnitCode() },
     plugins: pluginManager.texts(),
+    pluginScroll: pluginManager.scrollSlots(),
     phone: phoneMedia ? phoneMedia.phoneState() : null,
     music: phoneMedia ? phoneMedia.musicText() : null,
     calendar: phoneMedia ? phoneMedia.calendarInfo() : null
@@ -500,7 +518,7 @@ function compile(ids, aux, ctx) {
 function isPhoneOwned(id) { return !!RULES[id]; }
 
 module.exports = {
-  FLAGS: { ICON: ICON, MAIN: MAIN, FORCE: FORCE, PUNCT: PUNCT, FLAG: FLAG, END: END },
+  FLAGS: { ICON: ICON, MAIN: MAIN, FORCE: FORCE, PUNCT: PUNCT, FLAG: FLAG, TICKER: TICKER, END: END },
   applyWeather: applyWeather,
   applyFake: applyFake,
   applyInvalid: applyInvalid,

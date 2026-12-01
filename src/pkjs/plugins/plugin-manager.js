@@ -141,14 +141,31 @@ function partOfKey(key) {
   return m ? Math.max(1, parseInt(m[1], 10)) : 1;
 }
 
+// Part 9 = the whole text, scrolled on shake: the text is sent as one unpadded line, so the
+// watch can slide a one-line window over it (a ticker). Without a shake only the first line shows.
+var SCROLL_PART = 9;
+var TICKER_MAX = (TEXT_LEN - 1) * 3;
+
+function tickerText(raw) {
+  var t = String(raw || '').replace(/\s+/g, ' ').trim();
+  return t ? t.slice(0, TICKER_MAX) : '--'; // one continuous line: no padding between the wrapped lines
+}
+
 // The 12 plugin texts as plain strings; the phone slots carry them to the watch.
 function texts() {
   var out = [];
   for (var s = 0; s < SLOT_COUNT; s++) {
     var raw = String(slotTexts[s] || '');
     if (slotKeys[s] && slotKeys[s].indexOf('text|') === 0) { out.push(raw.replace(/\s+/g, ' ').trim().slice(0, TEXT_LEN - 1)); continue; }
+    if (partOfKey(slotKeys[s]) === SCROLL_PART) { out.push(tickerText(raw)); continue; }
     out.push(wrapLines(raw, TEXT_LEN - 1)[partOfKey(slotKeys[s]) - 1] || (partOfKey(slotKeys[s]) > 1 ? ' ' : '--'));
   }
+  return out;
+}
+
+function scrollSlots() {
+  var out = [];
+  for (var s = 0; s < SLOT_COUNT; s++) out.push(!!slotKeys[s] && slotKeys[s].indexOf('text|') !== 0 && partOfKey(slotKeys[s]) === SCROLL_PART);
   return out;
 }
 
@@ -276,6 +293,10 @@ module.exports = {
   texts: texts,
   wrapLines: wrapLines,
   partOfKey: partOfKey,
+  tickerText: tickerText,
+  scrollSlots: scrollSlots,
+  SCROLL_PART: SCROLL_PART,
+  TICKER_MAX: TICKER_MAX,
   init: init,
   textFromPayloads: textFromPayloads
 };

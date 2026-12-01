@@ -7,6 +7,8 @@ typedef struct {
   void (*labels_changed)(bool visible, void *context);
   void (*animation_frame)(bool active, uint32_t elapsed_ms, bool planet_seek, void *context);
   void (*compass_feature_refresh)(void *context);
+  // A scrolling long text moved (see text_ticker.h).
+  void (*text_ticker_refresh)(void *context);
   void *context;
 } InputCallbacks;
 

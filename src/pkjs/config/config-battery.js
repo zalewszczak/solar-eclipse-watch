@@ -33,7 +33,9 @@ function css(previewShown) {
 '  .batt-icon .batt-nub { fill: var(--text-strong); }\n' +
 '  .batt-icon .batt-seg { fill: var(--batt-c); }\n' +
 '  .batt-icon .batt-seg.off { fill: var(--text-strong); opacity: .13; }\n' +
-'  .top-bar-actions { flex-wrap: wrap; row-gap: 6px; }\n' +
+'  .top-bar-actions { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding: 2px 2px 4px; margin: -2px; max-width: 100%; }\n' +
+'  .top-bar-actions::-webkit-scrollbar { display: none; }\n' +
+'  .top-bar-actions > * { flex: 0 0 auto; white-space: nowrap; }\n' +
 (previewShown ? '  #topBar .top-bar-left { flex-basis: 76%; } #topBar .top-bar-preview { flex-basis: 24%; }\n' : '') +
 '  #batteryModal { align-items: center; }\n' +
 '  #batteryModal .batt-modal-box { width: calc(100% - 32px); max-width: 360px; max-height: 84vh; border-radius: 14px; padding: 16px; box-shadow: 0 14px 42px rgba(0,0,0,.28); }\n' +

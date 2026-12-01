@@ -191,7 +191,7 @@ test('units, location, plugin text', () => {
   assert.strictEqual(one(PRIM.PRIM_LOCATION_NAME, ctx()).text, 'Unknown');
   assert.strictEqual(one(PRIM.PRIM_PLUGIN_TEXT, c, 0).text, 'Hello');
   assert.strictEqual(one(PRIM.PRIM_PLUGIN_TEXT, c, 1).text, '--');
-  assert.strictEqual(slots.compile([PRIM.PRIM_PLUGIN_TEXT], [17], c).ids[0], 0);
+  assert.strictEqual(slots.compile([PRIM.PRIM_PLUGIN_TEXT], [18], c).ids[0], 0);
 });
 
 test('phone battery and music title', () => {
@@ -305,13 +305,30 @@ test('rain outlook text and icon', () => {
   const start = Date.now() - 30 * 60000; // the first hour started 30 minutes ago
   const mk = (rain) => ctx({ s: { errorCode: 0, loc: '', w: {}, x: {}, a: {}, fc: [], rh: { start, rain } } });
   const rain = new Array(80).fill(5); rain[3] = 30;
-  assert.strictEqual(one(PRIM.PRIM_PLUGIN_TEXT, mk(rain), 16).text, '30% in 3 hours');
+  assert.strictEqual(one(PRIM.PRIM_PLUGIN_TEXT, mk(rain), 16).text, '30% in 3H');
   const now = new Array(80).fill(5); now[0] = 60;
   assert.strictEqual(one(PRIM.PRIM_PLUGIN_TEXT, mk(now), 16).text, '60% now');
   const dry = new Array(60).fill(0);
-  assert.strictEqual(one(PRIM.PRIM_PLUGIN_TEXT, mk(dry), 16).text, 'No rain for 2 days');
+  assert.strictEqual(one(PRIM.PRIM_PLUGIN_TEXT, mk(dry), 16).text, 'No rain for 2D');
+  assert.strictEqual(one(PRIM.PRIM_PLUGIN_TEXT, mk(dry), 17).text, 'Dry for 2D');
   const far = new Array(80).fill(0); far[50] = 40;
-  assert.strictEqual(one(PRIM.PRIM_PLUGIN_TEXT, mk(far), 16).text, '40% in 2 days');
+  assert.strictEqual(one(PRIM.PRIM_PLUGIN_TEXT, mk(far), 16).text, '40% in 2D');
   const ic = one(PRIM.PRIM_FORECAST_OFFSET_ICON, mk(rain), 31);
   assert.strictEqual(ic.icon, true);
+  assert.strictEqual(one(PRIM.PRIM_FORECAST_OFFSET_ICON, mk(rain), 32).icon, true);
+});
+
+test('rain outlook ignores snow; precipitation outlook names the kind', () => {
+  const start = Date.now() - 30 * 60000;
+  const mk = (precip, kind) => ctx({ s: { errorCode: 0, loc: '', w: {}, x: {}, a: {}, fc: [],
+    rh: { start, precip, kind, rain: precip.map((v, i) => (kind[i] === 1 ? 0 : v)) } } });
+  const precip = new Array(80).fill(5), kind = new Array(80).fill(0);
+  precip[4] = 70; kind[4] = 1; // snow in 4 hours
+  const snow = mk(precip, kind);
+  assert.strictEqual(one(PRIM.PRIM_PLUGIN_TEXT, snow, 17).text, '70% snow in 4H');
+  assert.strictEqual(one(PRIM.PRIM_PLUGIN_TEXT, snow, 16).text, 'No rain for 3D');
+  kind[4] = 2;
+  assert.strictEqual(one(PRIM.PRIM_PLUGIN_TEXT, mk(precip, kind), 16).text, '70% sleet in 4H');
+  kind[4] = 0;
+  assert.strictEqual(one(PRIM.PRIM_PLUGIN_TEXT, mk(precip, kind), 17).text, '70% in 4H');
 });

@@ -257,6 +257,11 @@ SEQ[242] = [PRIM.PRIM_FORECAST_OFFSET_ICON, PRIM.PRIM_PLUGIN_TEXT];
 AUXT[242] = [31, 16, 0, 0, 0, 0, 0, 0, 0, 0];
 SEQ[243] = [PRIM.PRIM_PLUGIN_TEXT];
 AUXT[243] = [16, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+// Precipitation outlook (248 icon + text, 249 text): the same primitives with aux 32 / 17 (any kind of precipitation).
+SEQ[248] = [PRIM.PRIM_FORECAST_OFFSET_ICON, PRIM.PRIM_PLUGIN_TEXT];
+AUXT[248] = [32, 17, 0, 0, 0, 0, 0, 0, 0, 0];
+SEQ[249] = [PRIM.PRIM_PLUGIN_TEXT];
+AUXT[249] = [17, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 // Calendar events (237-239) use the generic plugin-text primitive; PKJS fills the virtual plugin text slots
 // CAL_START (12), CAL_NAME (13), CAL_END (14) and CAL_ICON (15).
 SEQ[237] = [PRIM.PRIM_PLUGIN_TEXT, PRIM.PRIM_PLUGIN_TEXT, PRIM.PRIM_SPACE, PRIM.PRIM_PLUGIN_TEXT]; // [cal] 13:30 Meeting

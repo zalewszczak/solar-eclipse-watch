@@ -17,10 +17,21 @@ static inline int32_t marker_div_round(int32_t num, int32_t den) {
 static int16_t marker_min(int16_t a, int16_t b) { return a < b ? a : b; }
 static int16_t marker_max(int16_t a, int16_t b) { return a > b ? a : b; }
 
+// The half-extent that 100% marker reach maps to. A round dial is a circle, so when the bottom of the screen is
+// covered (timeline peek / quick view) the circle shrinks with the visible height: use the smaller half of
+// width and height. Rectangular screens keep the larger one (the ring stretches to the screen corners).
+static int16_t marker_reach_limit(int16_t half_w, int16_t half_h) {
+#ifdef PBL_ROUND
+  return marker_min(half_w, half_h);
+#else
+  return marker_max(half_w, half_h);
+#endif
+}
+
 // Convert marker reach from 0-100% into Q24.8 screen-relative distance.
 static int32_t marker_reach_fp(GRect screen, uint8_t pct) {
   int16_t reach_min = marker_min(screen.size.w / 4, screen.size.h / 4);
-  int16_t reach_max = marker_max(screen.size.w / 2, screen.size.h / 2);
+  int16_t reach_max = marker_reach_limit(screen.size.w / 2, screen.size.h / 2);
   int32_t reach_min_fp = (int32_t)reach_min << SUBPIXEL_BITS;
   int32_t reach_max_fp = (int32_t)reach_max << SUBPIXEL_BITS;
   return reach_min_fp + marker_div_round((reach_max_fp - reach_min_fp) * pct, 100);
@@ -38,7 +49,8 @@ static FGPoint marker_layer_point_on_ring_fp(FGPoint center, GRect screen, int32
 
   if (eccentricity_pct == 0) return circle_pt;
 
-  int16_t reach_max = marker_max(screen_hw, screen_hh);
+  int16_t reach_max = marker_reach_limit(screen_hw, screen_hh);
+  if (reach_max <= 0) return circle_pt;
   int32_t rect_hw_fp = render_math_muldiv(reach_fp, screen_hw, reach_max);
   int32_t rect_hh_fp = render_math_muldiv(reach_fp, screen_hh, reach_max);
 

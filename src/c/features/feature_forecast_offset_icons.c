@@ -37,6 +37,10 @@ void feature_forecast_offset_icons_draw_with_outline(GContext *ctx, GPoint top_l
                                                       uint8_t style, uint8_t outline_style,
                                                       GColor outline_color, GColor color) {
   if (idx > 8) return;
+  // The digit glyphs have no full color art: drawn as full color they were the raw black ink, untinted, while the
+  // outline still followed the text color (black on black = invisible). Full color therefore draws them like Simple,
+  // tinted with the text color, so glyph and outline contrast with each other like any text.
+  if (style == 2) style = 0;
   feature_icon_assets_draw_styled_with_outline(ctx, top_left, &FORECAST_OFFSET_ICON_SETS[idx], style,
                                                outline_style, outline_color, color, ICON_W, ICON_H);
 }

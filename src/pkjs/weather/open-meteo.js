@@ -208,9 +208,16 @@ function getDailyCloudGrid(lat, lon, times, nowDate, cb) {
       // Hourly rain chance from the hour that contains "now" (up to 90 hours) for the "rain in N hours" complication.
       // nowIdx is the NEAREST forecast hour (the next one after :30), so step back to the hour that really contains "now".
       var rainFrom = (hourlyTimes[nowIdx] > nowDate.getTime() && nowIdx > 0) ? nowIdx - 1 : nowIdx;
-      var rainHourly = { start: hourlyTimes[rainFrom] || null, rain: [] };
-      for (var rh = rainFrom; rh < hourlyTimes.length && rainHourly.rain.length < 90; rh++) {
-        rainHourly.rain.push(hourlyRain && typeof hourlyRain[rh] === 'number' ? Math.max(0, Math.min(100, Math.round(hourlyRain[rh]))) : null);
+      // rain: chance of RAIN (snow hours count 0); precip: chance of any precipitation; kind: 0 rain, 1 snow, 2 sleet
+      // (WMO weather code of that hour). The Rain outlook uses rain, the Precipitation outlook precip + kind.
+      var rainHourly = { start: hourlyTimes[rainFrom] || null, rain: [], precip: [], kind: [] };
+      for (var rh = rainFrom; rh < hourlyTimes.length && rainHourly.precip.length < 90; rh++) {
+        var pct = hourlyRain && typeof hourlyRain[rh] === 'number' ? Math.max(0, Math.min(100, Math.round(hourlyRain[rh]))) : null;
+        var wmo = hourlyCodes && typeof hourlyCodes[rh] === 'number' ? hourlyCodes[rh] : -1;
+        var kind = (wmo === 68 || wmo === 69) ? 2 : ((wmo >= 71 && wmo <= 77) || wmo === 85 || wmo === 86) ? 1 : 0;
+        rainHourly.precip.push(pct);
+        rainHourly.rain.push(pct !== null && kind === 1 ? 0 : pct);
+        rainHourly.kind.push(kind);
       }
 
       var sunrise = null, sunset = null, tempHighC = null, tempLowC = null, uvIndexMax = null, rainChancePct = null;

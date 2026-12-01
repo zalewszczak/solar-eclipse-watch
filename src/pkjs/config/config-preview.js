@@ -422,6 +422,29 @@ module.exports =
 '  return cv;' +
 '}' +
 
+// Full color art ignores the text color, so its outline has to contrast with the art's own rim (the opaque pixels
+// touching a transparent one), exactly like the generator's rim_is_light() does for the watch. Cached per image.
+'var PREVIEW_RIM_CACHE = {};' +
+'function previewRimLight(img) {' +
+'  var key = img.src.length + ":" + img.src.slice(-40);' +
+'  if (PREVIEW_RIM_CACHE.hasOwnProperty(key)) return PREVIEW_RIM_CACHE[key];' +
+'  var light = false;' +
+'  try {' +
+'    var w = img.naturalWidth, h = img.naturalHeight;' +
+'    var cv = document.createElement("canvas"); cv.width = w; cv.height = h;' +
+'    var c2 = cv.getContext("2d"); c2.drawImage(img, 0, 0);' +
+'    var d = c2.getImageData(0, 0, w, h).data, total = 0, n = 0, x, y;' +
+'    function solid(px, py) { return px >= 0 && py >= 0 && px < w && py < h && d[(py * w + px) * 4 + 3] >= 128; }' +
+'    for (y = 0; y < h; y++) for (x = 0; x < w; x++) {' +
+'      if (!solid(x, y) || (solid(x - 1, y) && solid(x + 1, y) && solid(x, y - 1) && solid(x, y + 1))) continue;' +
+'      var k = (y * w + x) * 4;' +
+'      total += Math.round(d[k] / 85) * 3 + Math.round(d[k + 1] / 85) * 6 + Math.round(d[k + 2] / 85); n++;' +
+'    }' +
+'    light = n > 0 && total / n >= 9;' +
+'  } catch (e) { return false; }' +
+'  PREVIEW_RIM_CACHE[key] = light;' +
+'  return light;' +
+'}' +
 'function drawPreviewIcon(ctx, ic, x, y, hex) {' +
 '  var img = getCachedImage(previewIconSource(ic.style, ic.name));' +
 '  if (!img.complete || !img.naturalWidth) return;' +
@@ -432,6 +455,7 @@ module.exports =
 '  ctx.imageSmoothingEnabled = false;' +
 '  if (outline) {' +
 '    var outHex = previewHexLuma(hex) >= 9 ? "#000000" : "#ffffff";' +
+'    if (ic.style === "2") outHex = previewRimLight(img) ? "#000000" : "#ffffff";' +
 // Full color art has no ink channel: its outline borrows the hollow silhouette.
 '    var sil = img;' +
 '    if (ic.style === "2") {' +
@@ -1343,19 +1367,23 @@ module.exports =
 '  if (typeof CURRENT_SLOT_KEY !== "undefined" && CURRENT_SLOT_KEY && typeof renderSlotEditPreview === "function") { try { renderSlotEditPreview(); } catch (e) {} }' +
 '  var canvas = document.getElementById("previewCanvas");' +
 '  if (!canvas || !canvas.getContext) return;' +
-'  var ctx = canvas.getContext("2d");' +
-'  var w = canvas.width, h = canvas.height;' +
-'  ctx.clearRect(0, 0, w, h);' +
-
-'  var now = new Date();' +
-'  var phase = currentSkyPhase(now);' +
 // Night colors only take over the preview when night mode is actually
 // on AND the (heuristic, see currentSkyPhase()\'s own comment) current
 // phase is night -- matching eclipse_sky_is_bright()\'s own gating on
 // the watch, so what the preview shows right now tracks whichever
 // scheme the watch itself would actually be using at this moment.
-'  var nightActive = document.getElementById("nightEnabled").checked && phase === "night";' +
-'  var colors = nightActive ? nightColors() : dayColors();' +
+'  var nightActive = document.getElementById("nightEnabled").checked && currentSkyPhase(new Date()) === "night";' +
+'  renderPreviewInto(canvas, nightActive ? nightColors() : dayColors());' +
+'}' +
+// Draws the whole watch preview (current settings) onto any canvas with the given {bg,text,accent} colors. The main
+// preview uses the active scheme; the color scheme picker calls it once per scheme to show realistic thumbnails
+// (phaseOverride "day" / "night" picks the matching sky there).
+'function renderPreviewInto(canvas, colors, phaseOverride) {' +
+'  var ctx = canvas.getContext("2d");' +
+'  var w = canvas.width, h = canvas.height;' +
+'  ctx.clearRect(0, 0, w, h);' +
+'  var now = new Date();' +
+'  var phase = phaseOverride || currentSkyPhase(now);' +
 '  var skyMode = document.getElementById("skyMode").value || "0";' +
 '  var styleVal = document.getElementById("bottomStyleValue").value;' +
 '  var secondsBox = document.getElementById("showSeconds");' +

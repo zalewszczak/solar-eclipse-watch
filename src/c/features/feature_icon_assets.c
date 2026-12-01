@@ -150,6 +150,12 @@ void feature_icon_assets_draw_styled_with_outline(GContext *ctx, GPoint pos, con
     // per-style weather switch used).
     uint8_t outline_pick_style = (style == 2) ? 1 : style;
     if (set->cell_plus1) {
+#ifdef ICON_FULLCOLOR_RIM_LIGHT_MASK
+      // Full color art ignores the text color, so an outline contrasting with the text color can match the art itself
+      // (white cloud, white outline = invisible). The generator measured the rim of every cell's art (a bit per cell,
+      // set = light rim); the outline is simply the opposite. One shift and compare, no pixel reading at run time.
+      if (style == 2) outline_color = ((ICON_FULLCOLOR_RIM_LIGHT_MASK >> (set->cell_plus1 - 1)) & 1ULL) ? GColorBlack : GColorWhite;
+#endif
       GBitmap *sil = atlas_view(outline_pick_style, (uint8_t)(set->cell_plus1 - 1), w);
       if (sil) {
         const GPoint *aoffs; int aoffs_n;
