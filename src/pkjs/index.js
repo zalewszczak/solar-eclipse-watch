@@ -164,7 +164,6 @@ function buildCurrent() {
     lat: getSetting('CONFIG_LAT', ''),
     lon: getSetting('CONFIG_LON', ''),
     locationName: getSetting('CONFIG_LOCATION_NAME', ''),
-    owmKey: getSetting('CONFIG_OWM_KEY', ''),
     updateMins: getSetting('CONFIG_UPDATE_MINS', '60'),
     locTriggerEnabled: getSetting('CONFIG_LOC_TRIGGER_ENABLED', 'true') !== 'false',
     locTriggerKm: getSetting('CONFIG_LOC_TRIGGER_KM', '10'),
@@ -526,7 +525,6 @@ function applySettingsObject(settings) {
   // single time the page opens. Cleared browser-side whenever the
   // person edits lat/lon by hand until it's re-resolved.
   setSetting('CONFIG_LOCATION_NAME', settings.CONFIG_LOCATION_NAME || '');
-  setSetting('CONFIG_OWM_KEY', settings.CONFIG_OWM_KEY || '');
   setSetting('CONFIG_UPDATE_MINS', settings.CONFIG_UPDATE_MINS || '60');
   setSetting('CONFIG_LOC_TRIGGER_ENABLED', settings.CONFIG_LOC_TRIGGER_ENABLED === false ? 'false' : 'true');
   setSetting('CONFIG_LOC_TRIGGER_KM', settings.CONFIG_LOC_TRIGGER_KM || '10');
@@ -756,7 +754,7 @@ function applySettingsObject(settings) {
   setSetting('CONFIG_CORNER_TR_CUSTOM_PRIMS', settings.CONFIG_CORNER_TR_CUSTOM_PRIMS || '');
   setSetting('CONFIG_CORNER_BL_CUSTOM_PRIMS', settings.CONFIG_CORNER_BL_CUSTOM_PRIMS || '');
   setSetting('CONFIG_CORNER_BR_CUSTOM_PRIMS', settings.CONFIG_CORNER_BR_CUSTOM_PRIMS || '');
-  if (settings.CONFIG_WEATHER_SOURCE) setSetting('CONFIG_WEATHER_SOURCE', settings.CONFIG_WEATHER_SOURCE === 'openmeteo' ? 'openmeteo' : (/^plugin:[^\s]+$/.test(settings.CONFIG_WEATHER_SOURCE) ? settings.CONFIG_WEATHER_SOURCE : 'plugin'));
+  if (settings.CONFIG_WEATHER_SOURCE) setSetting('CONFIG_WEATHER_SOURCE', /^plugin:[^\s]+$/.test(settings.CONFIG_WEATHER_SOURCE) ? settings.CONFIG_WEATHER_SOURCE : 'plugin');
   // Plugin data slots: store the page's list and (re)subscribe to those sources.
   if (settings.CONFIG_PLUGIN_SLOTS !== undefined) pluginManager.setSlots(settings.CONFIG_PLUGIN_SLOTS);
 

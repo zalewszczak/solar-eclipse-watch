@@ -14,11 +14,10 @@
 // than reaching into this module's private state directly.
 
 var astro = require('./astro');
-var weather = require('./weather/weather');
 var weatherSource = require('./weather/weather-source');
+var extrasSource = require('./weather/extras-source');
 var permissions = require('./settings/permissions');
 var primitiveIds = require('./config/primitive-ids-generated');
-var geocode = require('./geocode');
 var iss = require('./iss');
 var servicelog = require('./servicelog');
 var settings = require('./settings/settings');
@@ -92,41 +91,14 @@ function getEffectiveNow() {
   return new Date();
 }
 
-// ---- location naming (cached reverse geocode) -----------------------------
-
-// Only re-geocode when the location has moved more than ~5km (0.05
-// degrees is a rough approximation, fine at the scale this matters
-// for), so a stationary watch doesn't hit Nominatim on every refresh
-// -- keeps us well within their usage policy and avoids pointless
-// network calls for a name that isn't going to have changed.
-var GEOCODE_MOVE_THRESHOLD_DEG = 0.05;
-
-function getLocationName(lat, lon, cb) {
-  var cachedLat = parseFloat(getSetting('CACHE_GEOCODE_LAT', ''));
-  var cachedLon = parseFloat(getSetting('CACHE_GEOCODE_LON', ''));
-  var cachedName = getSetting('CACHE_GEOCODE_NAME', '');
-
-  var moved = isNaN(cachedLat) || isNaN(cachedLon) ||
-    Math.abs(cachedLat - lat) > GEOCODE_MOVE_THRESHOLD_DEG ||
-    Math.abs(cachedLon - lon) > GEOCODE_MOVE_THRESHOLD_DEG;
-
-  if (!moved && cachedName) {
-    cb(cachedName);
-    return;
-  }
-
-  geocode.reverseGeocode(lat, lon, function (err, name) {
-    servicelog.recordAttempt('geocode', err);
-    if (err) {
-      console.log('eclipse-watch: reverse geocode failed - ' + err.message);
-      cb(cachedName || ''); // fall back to a stale name rather than nothing
-      return;
-    }
-    setSetting('CACHE_GEOCODE_LAT', String(lat));
-    setSetting('CACHE_GEOCODE_LON', String(lon));
-    setSetting('CACHE_GEOCODE_NAME', name);
-    cb(name);
-  });
+// ---- location naming ------------------------------------------------------
+// The name shown for the location comes from the Pebble weather plugin (its `name` property); a manually chosen
+// place keeps the name saved with it in the settings. No reverse-geocoding service is called from the watchface.
+function locationNameFor(snapshot) {
+  var plugin = snapshot && snapshot.locationName ? String(snapshot.locationName) : '';
+  if (getSetting('CONFIG_AUTO_LOC', 'true') === 'false') return getSetting('CONFIG_LOCATION_NAME', '') || plugin;
+  if (plugin) { setSetting('CACHE_GEOCODE_NAME', plugin); return plugin; }
+  return getSetting('CACHE_GEOCODE_NAME', '') || '';
 }
 
 function getLocation(cb) {
@@ -331,13 +303,20 @@ function fetchIssIfEnabled(lat, lon, cb) {
       !activePrimitiveUsed([primitiveIds.PRIM_ISS_NEXT_PASS, primitiveIds.PRIM_ISS_ICON])) {
     return cb(null, 0);
   }
-  iss.getIssPosition(lat, lon, function (err, pos) {
-    var cls = servicelog.recordAttempt('iss', err);
-    if (err) {
-      console.log('eclipse-watch: ISS fetch failed - ' + err.message);
-      return cb(null, cls.code);
+  extrasSource.fetchSpace(function (spaceErr, space) {
+    if (spaceErr) {
+      var c0 = servicelog.recordAttempt('iss', spaceErr);
+      console.log('eclipse-watch: ISS orbit from the extras plugin failed - ' + spaceErr.message);
+      return cb(null, c0.code);
     }
-    cb(pos, 0);
+    iss.getIssPosition(space.issElements, lat, lon, function (err, pos) {
+      var cls = servicelog.recordAttempt('iss', err);
+      if (err) {
+        console.log('eclipse-watch: ISS position failed - ' + err.message);
+        return cb(null, cls.code);
+      }
+      cb(pos, 0);
+    });
   });
 }
 
@@ -354,7 +333,7 @@ function activePrimitiveUsed(ids) {
 function fetchAirQualityIfEnabled(lat, lon, cb) {
   var inUse = activePrimitiveUsed([primitiveIds.PRIM_AQI_TEXT, primitiveIds.PRIM_AQI_VALUE]);
   if (!inUse) return cb({ aqiUs: null, aqiEu: null });
-  weather.fetchAirQuality(lat, lon, function (err, aqi) {
+  extrasSource.fetchAirQuality(function (err, aqi) {
     servicelog.recordAttempt('airquality', err);
     if (err) {
       console.log('eclipse-watch: air quality fetch failed - ' + err.message);
@@ -374,7 +353,8 @@ function fetchAuroraIfEnabled(lat, lon, cb) {
   var auroraInUse = getSetting('CONFIG_AURORA_ENABLED', 'false') === 'true' ||
     activePrimitiveUsed([primitiveIds.PRIM_AURORA_ICON, primitiveIds.PRIM_AURORA_KP, primitiveIds.PRIM_AURORA_KP_VALUE]);
   if (!auroraInUse) return cb({ kp: null, visibilityPct: 0 }, 0);
-  weather.fetchAuroraKp(function (err, kp) {
+  extrasSource.fetchSpace(function (err, space) {
+    var kp = space ? space.kp : null;
     var cls = servicelog.recordAttempt('aurora', err || (typeof kp !== 'number' ? new Error('no data') : null));
     if (err || typeof kp !== 'number') {
       console.log('eclipse-watch: aurora Kp fetch failed - ' + (err ? err.message : 'no data'));
@@ -483,16 +463,15 @@ function refreshAndSend(force, resendOnSkip) {
     // full-day background grid below.
     var headlineFrom = result.hasEclipse ? result.c1 : now;
     var headlineTo = result.hasEclipse ? result.c4 : new Date(now.getTime() + 3 * 3600000);
-    var owmKey = getSetting('CONFIG_OWM_KEY', '');
-
-    getLocationName(lat, lon, function (locationName) {
-      // Pebble weather plugin by default (headline values), Open-Meteo for everything the
-      // plugin lacks and always for the sky cloud samples; see weather/weather-source.js.
+    {
+      // Pebble weather plugin (headline values, forecast) plus the Modern extras plugin (cloud series for the sky,
+      // pressure, air quality, aurora, ISS); see weather/weather-source.js.
       weatherSource.getDailyCloudGrid(lat, lon, sky.times, now, function (gridErr, cloudGrid, extras) {
+        var locationName = locationNameFor(extras);
         var weatherCls = servicelog.recordAttempt('weather', gridErr);
         if (gridErr) console.log('eclipse-watch: sky cloud grid fetch failed - ' + gridErr.message);
 
-        // Open-Meteo's own sunrise/sunset accounts for standard
+        // The weather plugin's own sunrise/sunset accounts for standard
         // atmospheric refraction properly and is more accurate than
         // our reduced-term ephemeris -- use it to refine the
         // eclipse's sunset field when we have it and it's actually
@@ -505,7 +484,7 @@ function refreshAndSend(force, resendOnSkip) {
           result.sunset = extras.sunset;
         }
 
-        weather.getEclipseWeather(lat, lon, owmKey || null, headlineFrom, headlineTo, function (w) {
+        weatherSource.getEclipseWeather(headlineFrom, headlineTo, function (w) {
           var headlineCloud = (w.cloudCoverPct === 255) ? 0 : w.cloudCoverPct;
           var headlineSources = w.sourceCount;
 
@@ -532,9 +511,9 @@ function refreshAndSend(force, resendOnSkip) {
               });
             });
           });
-        }, function (source, srcErr) { servicelog.recordAttempt(source, srcErr); });
+        });
       });
-    });
+    }
   });
 }
 

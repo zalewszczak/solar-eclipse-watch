@@ -26,12 +26,12 @@ function otherPlatformSlotsInUse(suffix) {
       var owner = /_R$/.test(key) ? '_R' : (/_BW$/.test(key) ? '_BW' : '');
       if (owner === (suffix || '')) continue;
       var base = key.replace(/_(R|BW)$/, ''), v = localStorage.getItem(key);
-      if (/_CUSTOM_PRIMS(_ANALOG)?$/.test(base)) {
+      if (/_CUSTOM_PRIMS(_ANALOG|_DIGITAL)?$/.test(base)) {
         String(v || '').split(',').forEach(function (entry) {
           var parts = entry.split(':'), id = parseInt(parts[0], 10), aux = parseInt(parts[1], 10);
           if (id === PRIM_PLUGIN_TEXT && aux >= 0 && aux < 12) used[aux] = true;
         });
-      } else if (/(_CONTENT|_CONTENT_ANALOG|_SHAKE|CORNER_(TL|TR|BL|BR))$/.test(base)) {
+      } else if (/(_CONTENT|_CONTENT_ANALOG|_CONTENT_DIGITAL|_SHAKE|CORNER_(TL|TR|BL|BR))$/.test(base)) {
         var c = parseInt(v, 10);
         if (c >= 200 && c < 212) used[c - 200] = true;
       }
@@ -44,23 +44,31 @@ function weatherSourceHtml(current) {
   var cat = catalogueOf(current);
   var ok = cat.status === 'ok';
   var stored = String(current.weatherSource || 'plugin');
-  if (stored !== 'openmeteo' && !/^plugin(:\S+)?$/.test(stored)) stored = 'plugin';
-  var shown = ok ? stored : 'openmeteo';
+  if (!/^plugin(:\S+)?$/.test(stored)) stored = 'plugin';   // an old "Open-Meteo" choice now means the Pebble app's weather
   var providers = (cat.weatherProviders || []).slice();
-  var opts = '<option value="plugin"' + (shown === 'plugin' ? ' selected' : '') + '>Pebble app weather (default)</option>';
+  var opts = '<option value="plugin"' + (stored === 'plugin' ? ' selected' : '') + '>Pebble app weather (default)</option>';
   var known = false;
   providers.forEach(function (p) {
     var v = 'plugin:' + p.uuid;
-    if (v === shown) known = true;
-    opts += '<option value="' + esc(v) + '"' + (v === shown ? ' selected' : '') + '>' + esc(p.name) + ' (plugin)</option>';
+    if (v === stored) known = true;
+    opts += '<option value="' + esc(v) + '"' + (v === stored ? ' selected' : '') + '>' + esc(p.name) + ' (plugin)</option>';
   });
-  if (shown.indexOf('plugin:') === 0 && !known) opts += '<option value="' + esc(shown) + '" selected>Selected plugin (not installed)</option>';
-  opts += '<option value="openmeteo"' + (shown === 'openmeteo' ? ' selected' : '') + '>Open-Meteo</option>';
+  if (stored.indexOf('plugin:') === 0 && !known) opts += '<option value="' + esc(stored) + '" selected>Selected plugin (not installed)</option>';
+  var extras = cat.extras || {};
+  var extrasLine = (extras.atmosphere || extras.air_quality || extras.space || extras.aircraft)
+    ? '<span style="color:#3fa34d;">&#10003; Installed: ' + esc(extras.atmosphere || extras.air_quality || extras.space || extras.aircraft) + '</span>'
+    : '<span style="color:#d9822b;">Not installed: the sky clouds, pressure, air quality, aurora, ISS and flights show N/A.</span>';
   return '' +
-'    <div class="field-label-row"><label for="weatherSource" style="margin-top:10px;">Weather data source</label><button type="button" class="help-btn" onclick="toggleHelp(\'help-weatherSource\')">?</button></div>' +
+'    <div class="weather-plugin-note">' +
+'      <b>Weather comes from Pebble plugins.</b> This watchface has no weather service, API key or account of its own, so there is nothing to enter here. ' +
+'      Choose the weather plugin and your weather location in the Pebble app (Settings &rarr; Weather) or below; ' +
+'      any access data, API key, unit or location setting of a weather service belongs to that plugin\'s own settings, and missing or wrong values are for its provider to fix.' +
+'    </div>' +
+'    <div class="field-label-row"><label for="weatherSource" style="margin-top:10px;">Weather plugin</label><button type="button" class="help-btn" onclick="toggleHelp(\'help-weatherSource\')">?</button></div>' +
 '    <select id="weatherSource" data-stored="' + esc(stored) + '"' + (ok ? '' : ' disabled') + '>' + opts + '</select>' +
-'    <div class="help" id="help-weatherSource" style="display:none;">The Pebble app\'s weather (or the weather plugin you pick) supplies temperature, high/low, condition, UV and rain chance. Wind, humidity, pressure, cloud cover and the forecast still come from Open-Meteo. If the plugin cannot be read, Open-Meteo is used automatically.</div>' +
-(ok ? '' : '    <div class="help" id="pluginNotice" style="margin-top:6px; color:#d9822b;">' + esc(cat.message || 'Plugins are not enabled.') + ' Weather uses Open-Meteo.</div>');
+'    <div class="help" id="help-weatherSource" style="display:none;">The plugin supplies the temperature, high/low, condition, UV, rain chance, humidity, wind, sunrise/sunset and the hourly and daily forecasts (the complications, forecast icons, border ring and rain outlook). The watchface reads these values and does not fetch weather itself. If the plugin has no hourly rain chance yet, the rain outlook falls back to the day\'s chance.</div>' +
+'    <div class="help" style="margin-top:8px;"><b>Optional extras plugin</b> ("Modern extras"): cloud cover (also drawn in the sky), pressure and its trend, dew point, detailed conditions such as fog and thunder, air quality, aurora Kp, ISS passes and nearby flights. ' + extrasLine + '</div>' +
+(ok ? '' : '    <div class="help" id="pluginNotice" style="margin-top:6px; color:#d9822b;">' + esc(cat.message || 'Plugins are not enabled.') + ' Weather needs plugins: update the Pebble app and turn plugins on.</div>');
 }
 
 function pluginScript(current, platformSuffix) {
@@ -68,9 +76,10 @@ function pluginScript(current, platformSuffix) {
   var slots = [];
   for (var i = 0; i < 12; i++) slots.push(typeof (current.pluginSlots || [])[i] === 'string' ? current.pluginSlots[i] : '');
   return '' +
-'var PLUGIN_INFO = ' + JSON.stringify({ status: cat.status, message: cat.message || '', sources: cat.sources || [] }) + ';\n' +
+'var PLUGIN_INFO = ' + JSON.stringify({ status: cat.status, message: cat.message || '', sources: cat.sources || [], extras: cat.extras || {} }) + ';\n' +
 'var PLUGIN_SLOTS = ' + JSON.stringify(slots) + ';\n' +
 'var PLUGIN_CONTENT_FIRST = 200, PLUGIN_SLOT_COUNT = 12;\n' +
+'var PLUGIN_CAN_SCROLL = ' + (platformSuffix === '_BW' ? 'false' : 'true') + ';\n' +
 'var PLUGIN_OTHER_USED = ' + JSON.stringify(otherPlatformSlotsInUse(platformSuffix)) + ';\n' +
 'var MEDIA_STATUS = ' + JSON.stringify(current.mediaStatus || {}).replace(/</g, '\\u003c') + ';\n' +
 'var LIVE_MODE = ' + (current.liveMode ? 'true' : 'false') + ';\n' +
@@ -99,6 +108,7 @@ function pluginScript(current, platformSuffix) {
 '  return null;\n' +
 '}\n' +
 'function pluginSourceSplits(src) { return src.shapes.indexOf("longText") !== -1; }\n' +
+'var PLUGIN_SCROLL_PART = 9;\n' +
 'function pluginIndexSuffix(key) {\n' +
 '  var kp = pluginKeyParts(key);\n' +
 '  return kp ? ((kp.index > 0 ? " #" + (kp.index + 1) : "") + (kp.part > 1 ? " (line " + kp.part + ")" : "")) : "";\n' +

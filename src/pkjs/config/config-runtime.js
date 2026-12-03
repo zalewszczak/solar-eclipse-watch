@@ -85,7 +85,6 @@ module.exports =
 '    CONFIG_LAT: document.getElementById("lat").value,' +
 '    CONFIG_LON: document.getElementById("lon").value,' +
 '    CONFIG_LOCATION_NAME: document.getElementById("locationName").value,' +
-'    CONFIG_OWM_KEY: document.getElementById("owmKey").value,' +
 '    CONFIG_UPDATE_MINS: mins,' +
 '    CONFIG_LOC_TRIGGER_ENABLED: document.getElementById("locTriggerEnabled").checked,' +
 '    CONFIG_LOC_TRIGGER_KM: document.getElementById("locTriggerKm").value,' +

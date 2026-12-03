@@ -12,9 +12,12 @@
 // reaches DIGITAL_BAR_CURVE px above the bar; DIGITAL_BAR_R is the circle radius for chord 260 and sagitta 14; the arc's apex is the layer's top edge.
 #define DIGITAL_BAR_CURVE 14
 #define DIGITAL_BAR_R 611
+// The whole bar (arc included) sits DIGITAL_BAR_DROP px lower than the nominal bar top, so the arc rises less into the sky.
+#define DIGITAL_BAR_DROP 20
 #else
 #define DIGITAL_PANEL_H 76
 #define DIGITAL_BAR_CURVE 0
+#define DIGITAL_BAR_DROP 0
 #endif
 
 // Main cached sky/composition canvas.

@@ -133,6 +133,9 @@ function T(text, color, flags) { return { text: String(text), color: color, flag
 function I(kind, aux, color, flags) { return { icon: true, kind: kind, aux: aux | 0, color: color, flags: flags || 0 }; }
 // A value that is not known: grey "N/A" / grey glyph in every colour mode.
 function na(isIcon, kind) { return isIcon ? I(kind, 0, GRAY, FORCE) : T('N/A', GRAY, FORCE); }
+// A value that only the optional "Modern extras" plugin can deliver, while that plugin is not installed: "ERR".
+function noExtras(c, source) { return !!(c.extras && !c.extras[source]); }
+function errNoExtras(isIcon, kind) { return isIcon ? I(kind, 0, RED, FORCE) : T('ERR', RED, FORCE); }
 function err(isIcon, kind, code) { return isIcon ? I(kind, 0, RED, FORCE) : T('ERR ' + code, RED, FORCE); }
 
 function redGreen(pct) {
@@ -174,6 +177,7 @@ rule(PRIM.PRIM_FEELS_LIKE_TEXT, function (c) { return tempRec(feelsC(c.s), c.u, 
 rule(PRIM.PRIM_FEELS_LIKE_VALUE, function (c) { return tempRec(feelsC(c.s), c.u); });
 rule(PRIM.PRIM_DEW_POINT_TEXT, function (c) {
   var t = wn.formatTempDisplay(c.s.x.dewPointC, c.u.temp);
+  if (t === '' && noExtras(c, 'atmosphere')) return errNoExtras(false);
   return t === '' ? na(false) : T(t, WHITE, MAIN);
 });
 
@@ -219,8 +223,8 @@ rule(PRIM.PRIM_UV_CURRENT_VALUE, function (c) {
 // An icon + text pair sharing one value and colour (rain, humidity, wind, visibility, cloud, pressure ...).
 function pair(iconId, textId, iconKind, fn) {
   // fn(ctx) -> { text, color, aux? } or null when unknown
-  rule(iconId, function (c) { var r = fn(c); return r ? I(iconKind, r.aux || 0, r.color) : na(true, iconKind); });
-  rule(textId, function (c) { var r = fn(c); return r ? T(r.text, r.color) : na(false); });
+  rule(iconId, function (c) { var r = fn(c); if (r && r.noExtras) return errNoExtras(true, iconKind); return r ? I(iconKind, r.aux || 0, r.color) : na(true, iconKind); });
+  rule(textId, function (c) { var r = fn(c); if (r && r.noExtras) return errNoExtras(false); return r ? T(r.text, r.color) : na(false); });
 }
 function pctRec(raw, colorFn) {
   var t = wn.formatPercentDisplay(raw);
@@ -244,11 +248,12 @@ pair(PRIM.PRIM_CLOUD_COVER_ICON, PRIM.PRIM_CLOUD_COVER_TEXT, 10, function (c) {
 });
 pair(PRIM.PRIM_PRESSURE_TREND_ICON, PRIM.PRIM_PRESSURE_TEXT, 15, function (c) {
   var p = c.s.x.pressureHpa;
-  if (!isNum(p)) return null;
+  if (!isNum(p)) return noExtras(c, 'atmosphere') ? { noExtras: true } : null;
   return { text: wn.formatPressureDisplay(p), color: wn.pressureGradientColorByte(p), aux: c.s.x.pressureTrend || 0 };
 });
 rule(PRIM.PRIM_PRESSURE_VALUE, function (c) {
   var p = c.s.x.pressureHpa;
+  if (!isNum(p) && noExtras(c, 'atmosphere')) return errNoExtras(false);
   return isNum(p) ? T(wn.formatPressureDisplay(p).replace(/ hPa$/, ''), wn.pressureGradientColorByte(p)) : na(false);
 });
 
@@ -268,10 +273,12 @@ rule(PRIM.PRIM_WIND_DIRECTION_TEXT, function (c) {
 function aqiValue(c) { return c.u.aqi === 1 ? c.s.x.aqiEu : c.s.x.aqiUs; }
 rule(PRIM.PRIM_AQI_TEXT, function (c) {
   var v = aqiValue(c);
+  if (!isNum(v) && noExtras(c, 'air_quality')) return errNoExtras(false);
   return isNum(v) ? T(wn.formatAqiDisplay(v), wn.aqiGradientColorByte(v, c.u.aqi)) : na(false);
 });
 rule(PRIM.PRIM_AQI_VALUE, function (c) {
   var v = aqiValue(c);
+  if (!isNum(v) && noExtras(c, 'air_quality')) return errNoExtras(false);
   return isNum(v) ? T(String(Math.round(v)), wn.aqiGradientColorByte(v, c.u.aqi)) : na(false);
 });
 
@@ -388,6 +395,7 @@ rule(PRIM.PRIM_SATURN_RINGS_VALUE, function (c) {
 function auroraRule(isIcon, bare) {
   return function (c) {
     var e = c.s.x.auroraErr, kp = c.s.x.auroraKpX10;
+    if (!isNum(kp) && noExtras(c, 'space')) return errNoExtras(isIcon, 26);
     if (e) return err(isIcon, 26, e);
     if (!isNum(kp)) return na(isIcon, 26);
     var color = fd.auroraGradientColorByte(kp);
@@ -482,6 +490,7 @@ function liveContext() {
   return {
     s: snap,
     u: { temp: codecs.tempUnitCode(), wind: codecs.windSpeedUnitCode(), aqi: codecs.aqiUnitCode(), alt: codecs.altitudeUnitCode() },
+    extras: (function () { try { return pluginManager.readCatalogue().extras || {}; } catch (e) { return undefined; } })(),
     plugins: pluginManager.texts(),
     pluginScroll: pluginManager.scrollSlots(),
     phone: phoneMedia ? phoneMedia.phoneState() : null,

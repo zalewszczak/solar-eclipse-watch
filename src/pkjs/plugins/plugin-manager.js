@@ -63,7 +63,7 @@ function readCatalogue() {
     return { status: 'disabled', sources: [],
       message: 'Plugins are not enabled in the Pebble app (' + ((e && e.message) || 'unavailable') + '). Turn on plugins in the app\'s settings.' };
   }
-  var sources = [], weatherProviders = [];
+  var sources = [], weatherProviders = [], extras = {};
   (plugins || []).forEach(function (plugin) {
     (plugin.sources || []).forEach(function (source) {
       var props = source.properties || {};
@@ -73,6 +73,7 @@ function readCatalogue() {
         weatherProviders.push({ uuid: plugin.uuid, name: plugin.name || 'Weather plugin' });
       }
       (source.items || []).forEach(function (item) {
+        if (source.category === 'weather' && (item === 'atmosphere' || item === 'air_quality' || item === 'space' || item === 'aircraft')) extras[item] = plugin.name || 'Modern extras';
         Object.keys(props).forEach(function (prop) {
           var shapes = props[prop] || [];
           var usable = shapes.filter(function (s) { return TEXT_SHAPES.indexOf(s) !== -1; });
@@ -88,7 +89,7 @@ function readCatalogue() {
       });
     });
   });
-  return { status: 'ok', sources: sources, weatherProviders: weatherProviders, message: sources.length ? '' : 'No plugin provides text data right now.' };
+  return { status: 'ok', sources: sources, weatherProviders: weatherProviders, extras: extras, message: sources.length ? '' : 'No plugin provides text data right now.' };
 }
 
 function status() { return readCatalogue().status; }

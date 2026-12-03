@@ -261,6 +261,7 @@ var configPlugins = require('./config/config-plugins');
 var pluginSlotRemap = require('./settings/plugin-slot-remap');
 var configChangelog = require('./config/config-changelog');
 var configBattery = require('./config/config-battery');
+var colorLegends = require('./settings/color-legends');
 var CHANGELOG = require('./data/changelog');
 var configHands = require('./config/config-hands');
 var handHiddenInputsHtml = configHands.handHiddenInputsHtml;
@@ -271,7 +272,7 @@ var handEditorModalHtml = configHands.handEditorModalHtml;
 
 /**
  * @param {object} current  current settings, as plain values:
- *   { autoLoc, lat, lon, owmKey, updateMins,
+ *   { autoLoc, lat, lon, updateMins,
  *     clockFont, showSeconds, bottomStyle: 'digital'|'analog' (a persisted 'biganalog' from before this app version is treated as 'analog'),
  *     bigAnalogMarkerStyle: '0'-'10' (0/1/2/9/10=None/Braun/Swiss/Classy/Minimal presets, which copy their ring + numerals values into customHour.../customSec.../markerText... and reach the watch as 8; 3-7=bitmap styles; 8=custom -- see customHour.../customSec.../markerText... below), upperMiddleLine1Content/upperMiddleLine2Content: '0'-'12', upperMiddleLine1Color/upperMiddleLine2Color: '0'-'3',
  *     colorScheme: '0'-'9'|'custom', customBg, customText, customAccent (packed byte strings),
@@ -715,6 +716,13 @@ configBattery.css(!current.liveMode) +
 // mechanical ping-pong. Text switches to a soft plum-gray -- white no
 // longer has enough contrast against pastels the way it did against
 // the old saturated orange.
+'  .slot-color-legend { margin-top:8px; font-size:12px; color:var(--text-muted); }' +
+'  .slot-color-legend .scl-bar { height:12px; border-radius:6px; border:1px solid var(--border-light); margin:4px 0 2px; }' +
+'  .slot-color-legend .scl-title { margin-top:8px; font-weight:600; }' +
+'  .slot-color-legend .scl-labels { position:relative; height:16px; }' +
+'  .slot-color-legend .scl-labels span { position:absolute; top:0; font-size:11px; white-space:nowrap; }' +
+'  .slot-color-legend .scl-segs { display:flex; font-size:11px; }' +
+'  .slot-color-legend .scl-segs span { flex:1; text-align:center; }' +
 '  .donate-btn { padding: 6px 10px; font-size: 13px; font-weight: 700; color: #6b5a72; background: linear-gradient(135deg, #ffd6e0, #ffe8c2, #eaf6c8, #c8ecec, #d6d6f5, #ffd6e0); background-size: 300% 300%; animation: donateGradientShift 18s ease-in-out infinite; border: none; border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,0.15); }' +
 '  @keyframes donateGradientShift { 0% { background-position: 0% 50%; } 25% { background-position: 50% 100%; } 50% { background-position: 100% 50%; } 75% { background-position: 50% 0%; } 100% { background-position: 0% 50%; } }' +
 '  .donate-btn:active { filter: brightness(0.94); }' +
@@ -754,7 +762,18 @@ configBattery.css(!current.liveMode) +
 '  .service-log-line { font-family: monospace; font-size: 11px; white-space: pre-wrap; word-break: break-word; padding: 3px 0; border-bottom: 1px solid var(--border-light); color: var(--text); }' +
 '  .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); display: none; align-items: flex-end; justify-content: center; z-index: 100; overflow: hidden; }' +
 '  .modal-overlay.open { display: flex; }' +
-'  .modal-box { background: var(--card-bg); border-radius: 12px 12px 0 0; padding: 16px; width: 100%; max-width: 400px; max-height: 80vh; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; }' +
+'  .modal-box { background: var(--card-bg); border-radius: 12px 12px 0 0; padding: 16px; width: 100%; max-width: 400px; max-height: 80vh; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; position: relative; }' +
+'  .cs-title-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }' +
+'  .wc-switch { position: relative; flex: 0 0 auto; cursor: pointer; display: block; }' +
+'  .wc-switch input { position: absolute; opacity: 0; width: 0; height: 0; }' +
+'  .wc-track { position: relative; display: block; width: 62px; height: 30px; border-radius: 15px; background: var(--btn-bg); border: 1px solid var(--border); box-sizing: border-box; transition: background .2s; }' +
+'  .wc-ico { position: absolute; top: 0; line-height: 28px; font-size: 14px; width: 28px; text-align: center; pointer-events: none; }' +
+'  .wc-ico-phone { left: 1px; } .wc-ico-watch { right: 1px; }' +
+'  .wc-knob { position: absolute; top: 2px; left: 2px; width: 24px; height: 24px; border-radius: 50%; background: var(--accent, #ff9200); opacity: .85; transition: transform .2s; }' +
+'  .wc-switch input:checked + .wc-track .wc-knob { transform: translateX(32px); }' +
+'  .wc-switch input:focus-visible + .wc-track { outline: 2px solid var(--accent, #ff9200); }' +
+'  .modal-x { position: absolute; top: 6px; right: 6px; z-index: 5; width: 30px; height: 30px; padding: 0; border: none; border-radius: 50%; background: rgba(128,128,128,.25); color: var(--text-strong); display: flex; align-items: center; justify-content: center; line-height: 0; cursor: pointer; }' +
+'  .modal-x svg { display: block; width: 12px; height: 12px; pointer-events: none; }' +
 '  #aboutModal { align-items: center; }' +
 '  .about-modal-box { width: calc(100% - 32px); max-width: 340px; max-height: 78vh; border-radius: 14px; padding: 18px; box-shadow: 0 14px 42px rgba(0,0,0,0.28); transform-origin: center center; animation: about-modal-in 360ms cubic-bezier(.18,.9,.25,1.15) both; }' +
 '  @keyframes about-modal-in { from { transform: translate(var(--about-dx, 0px), var(--about-dy, 0px)) scale(.08); opacity: 0; } 65% { transform: translate(0, 0) scale(1.025); opacity: 1; } to { transform: translate(0, 0) scale(1); opacity: 1; } }' +
@@ -1000,7 +1019,6 @@ configBattery.css(!current.liveMode) +
 '  .mode-btn-vertical:disabled { opacity: 0.4; cursor: not-allowed; }' +
 '  .slot-preview { flex: 0 0 auto; background: var(--card-bg); margin: 0 -16px 8px; padding: 0 16px 8px; border-bottom: 1px solid var(--border-light); }' +
 '  .slot-preview-canvas { display: block; width: 100%; height: 64px; border-radius: 10px; border: 1px solid var(--border); }' +
-(current.platformRound ? '  .slot-preview-canvas { width: 140px; height: 140px; margin: 0 auto; border-radius: 50%; }' : '') +
 '  .slot-preview-info { display: flex; gap: 12px; align-items: center; margin-top: 6px; font-size: 11px; color: var(--text-faint); }' +
 '  .slot-preview-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--border); vertical-align: -2px; margin-right: 4px; }' +
 '  .composer-row { display: flex; gap: 6px; margin-top: 8px; align-items: center; flex-wrap: wrap; }' +
@@ -1268,10 +1286,16 @@ configBattery.css(!current.liveMode) +
 '  #slotPickerDiagram.top-bar-mode .slot-digital-bottom { bottom: auto; top: 2px; }' +
 // Round: the diagram is a circle; every button of a round layout is positioned inline by renderSlotPicker()
 // (ROUND_POS) because the layouts differ too much from the square ones to share positioning classes.
-'  #slotPickerDiagram.round-diagram { height: 240px; border-radius: 50%; }' +
-'  #slotPickerDiagram.round-diagram .slot-btn.round-placed { right: auto; bottom: auto; transform: translate(-50%, -50%); }' +
-'  #slotPickerDiagram.round-diagram #slotDiagramClockText { top: auto; bottom: 10px; }' +
-'  #slotPickerDiagram.round-diagram #slotDiagramClockTextTop { bottom: auto; top: 10px; }' +
+'  #slotDiagramDeco { position: absolute; left: 0; right: 0; top: 0; bottom: 0; overflow: hidden; border-radius: 8px; pointer-events: none; }' +
+'  #slotPickerDiagram.round-diagram { width: min(300px, 100%); height: auto; aspect-ratio: 1 / 1; margin: 22px auto; background: none; border-radius: 0; overflow: visible; }' +
+'  #slotPickerDiagram.round-diagram #slotDiagramDeco { border-radius: 50%; background: linear-gradient(to bottom, #4a90d9, #bfe3f5); box-shadow: 0 0 0 2px rgba(0,0,0,0.25); }' +
+'  #slotPickerDiagram.round-diagram #slotDiagramClockBar { height: 41.5%; border-radius: 0; }' +
+'  #slotPickerDiagram.round-diagram #slotDiagramClockBarTop { height: 41.5%; border-radius: 0; }' +
+'  #slotPickerDiagram.round-diagram #slotDiagramGrid { left: 16.15%; right: 16.15%; top: 16.15%; bottom: 16.15%; }' +
+'  #slotPickerDiagram.round-diagram #slotDiagramClockText { top: 50%; bottom: auto; transform: translate(-50%, -50%); }' +
+'  #slotPickerDiagram.round-diagram #slotDiagramClockTextTop { top: 50%; bottom: auto; transform: translate(-50%, -50%); }' +
+'  #slotPickerDiagram.round-diagram .slot-btn { box-sizing: border-box; height: 20px; min-width: 50px; max-width: 120px; padding: 0 6px; line-height: 18px; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
+'  #slotPickerDiagram.round-diagram .slot-btn.slot-shake { padding: 0 5px; line-height: 16px; }' +
 '</style></head>' +
 '<body>' +
 
@@ -1338,6 +1362,7 @@ configBattery.modalHtml() +
 '    <select id="slotEditContent" onchange="onSlotEditContentChange()">' + cornerContentOptionsHtml(0) + '</select>' +
 '    <div class="primitive-strip" id="slotEditPrimitives" style="display:none !important;"></div>' +
 '    <div class="perm-warning" id="slotEditPermWarn" style="display:none;"></div>' +
+'    <div class="perm-warning" id="slotEditExtrasWarn" style="display:none;"></div>' +
 '    <div class="help" id="slotEditCategoryHelp" style="display:none;">Shows the time-zone option used for the selected location. Daylight saving rules may vary by location.</div>' +
 '    </div>' +
 '    <div id="slotEditCustomPrimsSection" style="display:none;">' +
@@ -1383,6 +1408,7 @@ configBattery.modalHtml() +
 '      <button type="button" class="mode-btn" onclick="slotEditorSelectColor(2)">PILL</button>' +
 '      <button type="button" class="mode-btn" onclick="slotEditorSelectColor(3)">COLOR</button>' +
 '    </div>' +
+'    <div id="slotColorLegend" class="slot-color-legend" style="display:none;"></div>' +
 '    <div class="help"><b>MONO</b> = your main color, <b>ACC</b> = accent color, <b>PILL</b> = solid background-color capsule behind main-color content, <b>COLOR</b> = dynamic (changes with the value shown).</div>' +
 '    </div>' +
 '    <div class="slot-edit-footer">' +
@@ -1761,6 +1787,7 @@ configPresetSchedule.modalHtml +
 '    <div class="help section-intro" onclick="toggleSectionIntro(this)">Complications are small info readouts (weather, health, date/time, and more) placed around your watch face. Tap a slot on the diagram below to pick what it shows and how it\'s colored -- grayed-out slots aren\'t available for your current style.</div>' +
 
 '    <div id="slotPickerDiagram">' +
+'      <div id="slotDiagramDeco">' +
 '      <div id="slotDiagramClockBar"><span id="slotDiagramClockText">12:34</span></div>' +
 '      <div id="slotDiagramClockBarTop"><span id="slotDiagramClockTextTop">12:34</span></div>' +
 '      <div id="slotDiagramBigDigital"><span id="slotDiagramBigDigitalText">12:34</span></div>' +
@@ -1769,6 +1796,7 @@ configPresetSchedule.modalHtml +
 '        <span>M</span><span>O</span><span>N</span><span></span>' +
 '        <span>2</span><span>3</span><span>R</span><span>D</span>' +
 '        <span>S</span><span>E</span><span>P</span><span></span>' +
+'      </div>' +
 '      </div>' +
 '      <button type="button" class="slot-btn slot-corner-tl" id="slotBtn-cornerTL" onclick="openSlotEditor(\'cornerTL\')"></button>' +
 '      <button type="button" class="slot-btn slot-corner-tr" id="slotBtn-cornerTR" onclick="openSlotEditor(\'cornerTR\')"></button>' +
@@ -1790,6 +1818,7 @@ configPresetSchedule.modalHtml +
 '      <button type="button" class="slot-btn slot-digital-right3" id="slotBtn-digitalRight3" onclick="openSlotEditor(\'digitalRight3\')"></button>' +
 '      <button type="button" class="slot-btn slot-digital-bottom" id="slotBtn-digitalBottom" onclick="openSlotEditor(\'digitalBottom\')"></button>' +
 '    </div>' +
+'    <div class="perm-warning" id="extrasNotice" style="display:none;"></div>' +
 
 '    <div class="checkbox-row" id="bitmapCornerOverrideRow" style="margin-top:12px;' + ((isBitmapMarkerStyle && markerStyleNum !== 5) ? '' : ' display:none;') + '">' +
 '      <input type="checkbox" id="bitmapCornerOverride" ' + (current.bitmapCornerOverride ? 'checked' : '') + ' onchange="onBitmapCornerOverrideChange()">' +
@@ -1949,6 +1978,7 @@ configPresetSchedule.modalHtml +
 '            <span class="wc-track"><span class="wc-ico wc-ico-phone" aria-label="Phone screen">&#128241;</span><span class="wc-ico wc-ico-watch" aria-label="Watch screen">&#8986;</span><span class="wc-knob"></span></span>' +
 '          </label>' +
 '          <div class="modal-title" id="colorPresetPickerTitle" style="margin:0;">Color scheme</div>' +
+'          <button type="button" class="help-btn" id="watchColorInfoBtn" aria-label="About the phone and watch screen switch" onclick="toggleHelp(\'watchColorNote\')">i</button>' +
 '        </div>' +
 '        <div class="help" id="watchColorNote" style="display:none; margin:0 0 6px;">Previews are toned down to match how the Pebble screen shows colors (muted, low contrast). Only the previews change, not your colors.</div>' +
 '        <div class="mode-btn-group" id="colorPresetSchemeGroup" style="margin:0 0 8px; flex:0 0 auto;">' +
@@ -2069,10 +2099,8 @@ configPresetSchedule.modalHtml +
     sectionLegendHtml('weather', 'Weather') +
 '    <div class="section-body" id="section-weather" style="display:none;">' +
 '    <div class="subsection"></div>' +
-'    <div class="help section-intro" onclick="toggleSectionIntro(this)">Cloud cover is always pulled from Open-Meteo (no signup needed). Optionally add an OpenWeatherMap API key to average in a second forecast.</div>' +
+'    <div class="help section-intro" onclick="toggleSectionIntro(this)">Weather, cloud cover, air quality, aurora, ISS and flights all come from Pebble plugins (the Pebble app\'s weather plus the optional Modern extras plugin).</div>' +
     configPlugins.weatherSourceHtml(current) +
-'    <label for="owmKey">OpenWeatherMap API key (optional)</label>' +
-'    <input type="text" id="owmKey" placeholder="leave blank to skip" value="' + esc(current.owmKey) + '">' +
 
 '    <div class="field-label-row"><label style="margin-top:10px;">Temperature unit</label><button type="button" class="help-btn" onclick="toggleHelp(\'help-tempUnit\')">?</button></div>' +
       modeButtonGroupHtml('tempUnitGroup', 'tempUnit', [
@@ -3033,7 +3061,7 @@ fontManagerSource +
 '  incompatibleRow.style.display = showIncompatibleToggle ? "" : "none";' +
 '  if (showIncompatibleToggle) {' +
 '    var currentId = document.getElementById(cfg.selectId).value;' +
-'    document.getElementById("fontPickerShowIncompatible").checked = !fontFlag(fontLookupEntry(currentId).small);' +
+'    document.getElementById("fontPickerShowIncompatible").checked = isGridNow ? !fontFlag(fontLookupEntry(currentId).grid) : !fontFlag(fontLookupEntry(currentId).small);' +
 '  }' +
 '  updateFontImportStatus();' +
 // Big Digital styles only carry the "bigDigital" category tag, which
@@ -3121,8 +3149,8 @@ fontManagerSource +
 '    if (isBigDigitalNow) {' +
 '      if (!fontFlag(f.bigDigital)) return;' + // this one picker mode: only Big Digital's own styles
 '    } else if (isGridNow) {' +
-'      if (!showIncompatible && !fontFlag(f.small) && f.id !== currentId) return;' + // "Show incompatible fonts" off (default): hide fonts marked small:false unless it is the selected one (the Grid branch used to skip this check)
-'      if (!fontFlag(f.grid)) return;' + // Grid: only fonts flagged compatible with its 4x4 single-character cells -- operates solely on this flag, independent of mainClock, so grid-only fonts (no mainClock flag) are still offered
+'      if (!showIncompatible && !fontFlag(f.grid) && f.id !== currentId) return;' + // Grid, "Show incompatible fonts" off (default): only fonts flagged compatible with the 4x4 single-character cells (independent of mainClock/small)
+'      if (showIncompatible && !fontFlag(f.grid) && !fontFlag(f.mainClock) && !fontFlag(f.small) && f.id !== currentId) return;' + // on: every regular font
 '    } else {' +
 '      if (fontFlag(f.bigDigital)) return;' + // every other picker/mode: never offer a Big Digital style
 '      if (cfg.onlyMainClock && !fontFlag(f.mainClock)) return;' +
@@ -3593,25 +3621,64 @@ configPlugins.pluginScript(current, require('./platform').suffix) +
 '  if (chips && chips.length) return chips.map(function (c) { return (c.kind === "icon" && c.text !== "LOGO") ? "(i)" : c.text; }).join("");' +
 '  return slotIconLabels(CORNER_PREVIEW_LABELS[idNum] || "");' +
 '}' +
-'var ROUND_EDGES = ["digitalLeft1", "digitalLeft2", "digitalRight1", "digitalRight2"];' +
-'var ROUND_SHOW = {' +
-'  grid: ["upperMiddleLine1", "upperMiddleLine2", "bottomMiddleLine1", "bottomMiddleLine2"].concat(ROUND_EDGES),' +
-'  bigdigital: ["upperMiddleLine1", "upperMiddleLine2", "cornerTL", "cornerBL", "bottomMiddleLine1", "bottomMiddleLine2"].concat(ROUND_EDGES),' +
-'  top: ["digitalBottom", "bottomMiddleLine2", "cornerTL", "cornerTR", "cornerBL", "cornerBR"].concat(ROUND_EDGES),' +
-'  bar: ["digitalBottom", "bottomMiddleLine2", "cornerTL", "cornerTR", "cornerBL", "cornerBR"].concat(ROUND_EDGES)' +
-'};' +
-// Button centres in % of the circular diagram (schematic, in the spirit of feature_layout.c's round block).
-'var ROUND_POS = {' +
-'  analog: { cornerTL: [20, 21], cornerTR: [80, 21], cornerBL: [20, 79], cornerBR: [80, 79] },' +
-'  grid: { upperMiddleLine1: [50, 9], upperMiddleLine2: [50, 20], bottomMiddleLine1: [50, 80], bottomMiddleLine2: [50, 91],' +
-'    digitalLeft1: [14, 44], digitalLeft2: [14, 56], digitalRight1: [86, 44], digitalRight2: [86, 56] },' +
-'  bigdigital: { upperMiddleLine1: [50, 7], upperMiddleLine2: [50, 17], cornerTL: [50, 27], cornerBL: [50, 73], bottomMiddleLine1: [50, 83], bottomMiddleLine2: [50, 93],' +
-'    digitalLeft1: [13, 44], digitalLeft2: [13, 56], digitalRight1: [87, 44], digitalRight2: [87, 56] },' +
-'  top: { bottomMiddleLine2: [50, 7], digitalBottom: [50, 36], cornerTL: [17, 19], cornerBL: [14, 29], cornerTR: [83, 19], cornerBR: [86, 29],' +
-'    digitalLeft1: [12, 52], digitalLeft2: [12, 63], digitalRight1: [88, 52], digitalRight2: [88, 63] },' +
-'  bar: { digitalBottom: [50, 63], bottomMiddleLine2: [50, 93], cornerTL: [17, 71], cornerBL: [14, 82], cornerTR: [83, 71], cornerBR: [86, 82],' +
-'    digitalLeft1: [12, 36], digitalLeft2: [12, 47], digitalRight1: [88, 36], digitalRight2: [88, 47] }' +
-'};' +
+'var ROUND_EDGE_ROWS = { digitalLeft1: [1, 106], digitalLeft2: [1, 130], digitalRight1: [2, 106], digitalRight2: [2, 130] };' +
+// Rows are the box_y values of round_layout_recompute() in feature_layout.c (260 px circle space; rows are 24 px tall but
+// only 18 px apart, so the diagram buttons are 20 px high on a 300 px circle). mode: 0 centred, 1 left edge, 2 right edge.
+'function roundLayoutRows(rmode) {' +
+'  var r = {}, k;' +
+'  if (rmode === "analog") {' +
+'    r.cornerTL = [1, 52]; r.cornerTR = [2, 52]; r.cornerBL = [1, 184]; r.cornerBR = [2, 184];' +
+'    return r;' +
+'  }' +
+'  if (rmode === "grid") {' +
+'    r.upperMiddleLine1 = [0, 8]; r.upperMiddleLine2 = [0, 26]; r.bottomMiddleLine1 = [0, 210]; r.bottomMiddleLine2 = [0, 228];' +
+'  } else if (rmode === "bigdigital") {' +
+'    r.upperMiddleLine1 = [0, 4]; r.upperMiddleLine2 = [0, 22]; r.cornerTL = [0, 40]; r.cornerBL = [0, 196]; r.bottomMiddleLine1 = [0, 214]; r.bottomMiddleLine2 = [0, 232];' +
+'  } else {' +
+'    var top = rmode === "top", H = 108, barTop = 260 - H, sy1 = top ? 34 : barTop + 26;' +
+'    r.digitalBottom = [0, top ? H - 26 : barTop + 6]; r.bottomMiddleLine2 = [0, top ? 4 : 260 - 28];' +
+'    r.cornerTL = [1, sy1]; r.cornerBL = [1, sy1 + 24]; r.cornerTR = [2, sy1]; r.cornerBR = [2, sy1 + 24];' +
+'  }' +
+'  for (k in ROUND_EDGE_ROWS) r[k] = [ROUND_EDGE_ROWS[k][0], ROUND_EDGE_ROWS[k][1]];' +
+'  if (rmode === "top" || rmode === "bar") {' +
+'    var yy = 130 - 24 + (rmode === "bar" ? -8 : 16);' +
+'    r.digitalLeft1 = [1, yy]; r.digitalLeft2 = [1, yy + 24]; r.digitalRight1 = [2, yy]; r.digitalRight2 = [2, yy + 24];' +
+'  }' +
+'  return r;' +
+'}' +
+// Distance of the circle edge from a text row (same maths as round_chord_inset()).
+'function roundChordInset(boxY) {' +
+'  var r = 130, t = boxY + 2 - r, bt = boxY + 24 - 2 - r, dy = Math.max(Math.abs(t), Math.abs(bt));' +
+'  if (dy >= r) return r;' +
+'  return Math.max(0, r - Math.floor(Math.sqrt(r * r - dy * dy)) + 2);' +
+'}' +
+'var EXTRAS_NEED = { 34: ["atmosphere", "Pressure"], 37: ["atmosphere", "Dew point"], 36: ["air_quality", "Air quality"], 84: ["space", "Aurora Kp"], 83: ["space", "ISS pass"] };' +
+'function extrasMissingLabel(contentId) {' +
+'  var need = EXTRAS_NEED[contentId];' +
+'  if (!need || typeof PLUGIN_INFO === "undefined") return "";' +
+'  var have = PLUGIN_INFO.extras || {};' +
+'  return have[need[0]] ? "" : need[1];' +
+'}' +
+'function extrasWarnText(labels) {' +
+'  return "The \\"Modern extras\\" plugin data source is needed for " + labels.join(", ") + ". It is not installed, so " + (labels.length > 1 ? "these complications show" : "this complication shows") + " ERR on the watch.";' +
+'}' +
+'function refreshExtrasNotice() {' +
+'  var el = document.getElementById("extrasNotice"); if (!el) return;' +
+'  var labels = [];' +
+'  Object.keys(SLOT_DEFS).forEach(function (key) {' +
+'    var v = parseInt((document.getElementById(SLOT_DEFS[key].contentId) || {}).value, 10);' +
+'    var l = extrasMissingLabel(v);' +
+'    if (l && labels.indexOf(l) < 0) labels.push(l);' +
+'  });' +
+'  el.style.display = labels.length ? "" : "none";' +
+'  el.textContent = labels.length ? extrasWarnText(labels) : "";' +
+'}' +
+'function refreshSlotExtrasWarn() {' +
+'  var el = document.getElementById("slotEditExtrasWarn"); if (!el) return;' +
+'  var l = extrasMissingLabel(parseInt(document.getElementById("slotEditContent").value, 10));' +
+'  el.style.display = l ? "" : "none";' +
+'  el.textContent = l ? extrasWarnText([l]) : "";' +
+'}' +
 'function renderSlotPicker() {' +
 '  var avail = computeSlotAvailability();' +
 '  var styleValNow = document.getElementById("bottomStyleValue").value;' +
@@ -3629,6 +3696,7 @@ configPlugins.pluginScript(current, require('./platform').suffix) +
 '  document.getElementById("slotDiagramGrid").style.display = isGridMode ? "grid" : "none";' +
 '  document.getElementById("slotPickerDiagram").classList.toggle("top-bar-mode", isDigitalTopMode);' +
 '  document.getElementById("slotPickerDiagram").classList.toggle("round-diagram", IS_ROUND);' +
+'  var roundRows = IS_ROUND ? roundLayoutRows(rmode) : {};' +
 '  document.getElementById("slotPickerDiagram").classList.toggle("center-mode", isCenterMode);' +
 '  document.getElementById("slotPickerDiagram").classList.toggle("big-digital-mode", isBigDigitalMode);' +
 '  for (var key in SLOT_DEFS) {' +
@@ -3643,11 +3711,15 @@ configPlugins.pluginScript(current, require('./platform').suffix) +
     // context's own button is ever relevant, so every other one is
     // fully hidden here rather than shown as a "N/A" placeholder over a
     // spot that context doesn't even use.
-'    var rpos = IS_ROUND ? (ROUND_POS[rmode] || {})[key] : null;' +
-'    btn.classList.toggle("round-placed", !!rpos);' +
-'    btn.style.left = rpos ? rpos[0] + "%" : ""; btn.style.top = rpos ? rpos[1] + "%" : "";' +
-'    var hiddenHere = (IS_ROUND && rmode !== "analog") ? (ROUND_SHOW[rmode].indexOf(key) === -1)' +
-'      : (def.contexts && def.contexts.indexOf(mode) === -1);' +
+'    var rrow = IS_ROUND ? roundRows[key] : null;' +
+'    if (rrow) {' +
+'      var cy = (rrow[1] + 12) / 260 * 100, inset = (roundChordInset(rrow[1]) + 3) / 260 * 100;' +
+'      btn.style.top = cy + "%"; btn.style.bottom = "auto";' +
+'      if (rrow[0] === 0) { btn.style.left = "50%"; btn.style.right = "auto"; btn.style.transform = "translate(-50%, -50%)"; }' +
+'      else if (rrow[0] === 1) { btn.style.left = inset + "%"; btn.style.right = "auto"; btn.style.transform = "translateY(-50%)"; }' +
+'      else { btn.style.right = inset + "%"; btn.style.left = "auto"; btn.style.transform = "translateY(-50%)"; }' +
+'    }' +
+'    var hiddenHere = IS_ROUND ? !rrow : (def.contexts && def.contexts.indexOf(mode) === -1);' +
 '    if (hiddenHere) {' +
 '      btn.style.display = "none";' +
 '      continue;' +
@@ -3687,6 +3759,7 @@ configPlugins.pluginScript(current, require('./platform').suffix) +
 // reload re-derived everything from scratch. This is exactly why the
 // bug this fixes only ever showed up after switching modes, not on a
 // fresh load.
+'  refreshExtrasNotice();' +
 '  document.getElementById("slotBtn-cornerBL").classList.toggle("slot-corner-above-bar", isDigitalBarMode);' +
 '  document.getElementById("slotBtn-cornerBR").classList.toggle("slot-corner-above-bar", isDigitalBarMode);' +
 '  document.getElementById("slotBtn-cornerTL").classList.toggle("slot-corner-below-bar", isDigitalTopMode);' +
@@ -3696,8 +3769,35 @@ configPlugins.pluginScript(current, require('./platform').suffix) +
 '  var mode = slotEditMode();' +
 '  document.getElementById("slotEditColorGroup").style.display = (mode === "off" || (mode === "predefined" && contentVal === "0")) ? "none" : "flex";' +
 '}' +
+'var SLOT_LEGEND_DEFS = ' + JSON.stringify(colorLegends.defs) + ';' +
+'function slotLegendBarHtml(def) {' +
+'  var css, i;' +
+'  if (def.segs) {' +
+'    var n = def.segs.length, parts = [];' +
+'    for (i = 0; i < n; i++) parts.push(def.segs[i][0] + " " + (i * 100 / n) + "% " + ((i + 1) * 100 / n) + "%");' +
+'    css = "linear-gradient(90deg," + parts.join(",") + ")";' +
+'  } else {' +
+'    css = "linear-gradient(90deg," + def.grad.map(function (g) { return g[1] + " " + Math.round(g[0] * 100) + "%"; }).join(",") + ")";' +
+'  }' +
+'  var html = "<div class=\\"scl-title\\">" + esc(def.title) + "</div><div class=\\"scl-bar\\" style=\\"background:" + css + "\\"></div>";' +
+'  if (def.segs) {' +
+'    html += "<div class=\\"scl-segs\\">" + def.segs.map(function (s) { return "<span>" + esc(s[1]) + "</span>"; }).join("") + "</div>";' +
+'  } else {' +
+'    html += "<div class=\\"scl-labels\\">" + def.labels.map(function (l) { return "<span style=\\"left:" + (l[0] * 100) + "%;transform:translateX(-" + (l[0] * 100) + "%)\\">" + esc(l[1]) + "</span>"; }).join("") + "</div>";' +
+'  }' +
+'  return html;' +
+'}' +
+'function slotColorLegendUpdate() {' +
+'  var el = document.getElementById("slotColorLegend"); if (!el) return;' +
+'  var cv = parseInt((document.getElementById("slotEditContent") || {}).value, 10);' +
+'  var defs = SLOT_LEGEND_DEFS.filter(function (d) { return d.ids.indexOf(cv) >= 0; });' +
+'  if (SLOT_EDITOR_DRAFT_COLOR !== 3 || !defs.length) { el.style.display = "none"; el.innerHTML = ""; return; }' +
+'  el.style.display = "";' +
+'  el.innerHTML = "<b>COLOR legend</b>" + defs.map(slotLegendBarHtml).join("");' +
+'}' +
 'function setSlotEditorColorButtons(value) {' +
 '  SLOT_EDITOR_DRAFT_COLOR = parseInt(value, 10) || 0;' +
+'  slotColorLegendUpdate();' +
 '  var buttons = document.getElementById("slotEditColorGroup").getElementsByClassName("mode-btn");' +
 '  for (var i = 0; i < buttons.length; i++) {' +
 '    buttons[i].className = "mode-btn" + (i === SLOT_EDITOR_DRAFT_COLOR ? " active" : "");' +
@@ -3711,6 +3811,7 @@ configPlugins.pluginScript(current, require('./platform').suffix) +
 '  pluginResolveContentSelect(document.getElementById("slotEditContent"));' +
 '  var contentVal = document.getElementById("slotEditContent").value;' +
 '  setSlotEditorColorGroupVisibility(contentVal);' +
+'  slotColorLegendUpdate();' +
 '  permissionWarningUpdate();' +
 '  renderSlotEditPrimitiveStrip(contentVal);' +
 '  renderSlotEditPreview();' +
@@ -3772,6 +3873,7 @@ configPlugins.pluginScript(current, require('./platform').suffix) +
 '  return names[slotKey] || def.label;' +
 '}' +
 'function openSlotEditor(slotKey) {' +
+'  window.setTimeout(refreshSlotExtrasWarn, 50);' +
 '  var def = SLOT_DEFS[slotKey];' +
 '  if (!def) return;' +
 '  CURRENT_SLOT_KEY = slotKey;' +
@@ -4555,6 +4657,7 @@ configPlugins.pluginScript(current, require('./platform').suffix) +
 // (solid/translucent, angle). They are part of a style too.
 'var IS_ROUND = ' + (current.platformRound ? 'true' : 'false') + ';\n' +
 'var SCREEN_W = ' + (current.platformRound ? 260 : 200) + ', SCREEN_H = ' + (current.platformRound ? 260 : 228) + ';\n' +
+'var SCREEN_BW = false;\n' +
 'var PRESET_SCOPE_IDS = ["section-style", "section-colors", "section-corners", "section-animation", "centerCircleModal", "shadowStyleModal"];' +
 'function collectStyleCornersJson() {' +
 '  var obj = {};' +
@@ -5420,17 +5523,57 @@ configPresetSchedule.clientJs(current.scheduleKnownIds) +
 '  var showAll = document.getElementById("showAllColorPresets");' +
 '  if (showAll) showAll.checked = SHOW_ALL_COLOR_PRESETS;' +
 '  document.getElementById("colorPresetPickerModal").className = "modal-overlay open";' +
+'  var firstOpen = !WATCH_VIEW_DEMO_DONE && !(typeof SCREEN_BW !== "undefined" && SCREEN_BW);' +
+'  WATCH_COLOR_VIEW = true;' +
+'  if (firstOpen) { WATCH_VIEW_DEMO_DONE = true; COLOR_PICKER_ON_DONE = function () { watchViewDemo(); }; }' +
 '  renderColorPresetGrid();' +
 '}' +
+// Once per settings-page session the picker flips phone <-> watch colours so the switch explains itself.
+'function watchViewDemo() {' +
+'  var open = function () { return document.getElementById("colorPresetPickerModal").className.indexOf("open") >= 0; };' +
+'  window.setTimeout(function () {' +
+'    if (!open()) return;' +
+'    WATCH_COLOR_VIEW = false; COLOR_PICKER_ON_DONE = function () {' +
+'      window.setTimeout(function () {' +
+'        if (!open()) return;' +
+'        WATCH_COLOR_VIEW = true; COLOR_PICKER_ON_DONE = null; renderColorPresetGrid();' +
+'      }, 900);' +
+'    };' +
+'    renderColorPresetGrid();' +
+'  }, 900);' +
+'}' +
 'function closeColorPresetPicker() {' +
-'  COLOR_PICKER_TOKEN++;' +
+'  COLOR_PICKER_TOKEN++; COLOR_PICKER_ON_DONE = null;' +
 '  document.getElementById("colorPresetPickerModal").className = "modal-overlay";' +
 '}' +
+'(function () {\n' +
+'function msInstallCloseButtons() {\n' +
+'var ov = document.querySelectorAll(\'.modal-overlay\');\n' +
+'for (var i = 0; i < ov.length; i++) {\n' +
+'var box = ov[i].querySelector(\'.modal-box\');\n' +
+'if (!box || box.querySelector(\'.modal-x\')) continue;\n' +
+'var b = document.createElement(\'button\');\n' +
+'b.type = \'button\'; b.className = \'modal-x\'; b.setAttribute(\'aria-label\', \'Close\'); b.innerHTML = \'<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 2l8 8M10 2l-8 8"/></svg>\';\n' +
+'b.onclick = function (e) {\n' +
+'if (e && e.stopPropagation) e.stopPropagation();\n' +
+'var o = this.parentNode;\n' +
+'while (o && (!o.className || o.className.indexOf(\'modal-overlay\') < 0)) o = o.parentNode;\n' +
+'if (!o) return;\n' +
+'if (o.onclick) o.onclick.call(o, { target: o });\n' +
+'if (o.className.indexOf(\'open\') >= 0) o.className = \'modal-overlay\';\n' +
+'};\n' +
+'box.insertBefore(b, box.firstChild);\n' +
+'}\n' +
+'}\n' +
+'if (document.readyState === \'loading\') document.addEventListener(\'DOMContentLoaded\', msInstallCloseButtons);\n' +
+'else msInstallCloseButtons();\n' +
+'})();\n' +
 // How the Pebble screen really shows colors (reflective, low-saturation LCD with a grey black and a dim white).
 // (A source comment: a '//' comment inside the page string would swallow the rest of the one-line script.)
 'var WATCH_LOOK = { sat: 0.55, black: 34, white: 200 };' +
-'var WATCH_COLOR_VIEW = false;' +
-'try { WATCH_COLOR_VIEW = localStorage.getItem("modernWatchColorView") === "1"; } catch (e) { }' +
+'var WATCH_COLOR_VIEW = true;' +
+'var WATCH_VIEW_DEMO_DONE = false;' +
+'var COLOR_PICKER_ON_DONE = null;' +
 'function applyWatchLook(canvas) {' +
 '  try {' +
 '    var ctx = canvas.getContext("2d"), id = ctx.getImageData(0, 0, canvas.width, canvas.height), d = id.data;' +
@@ -5447,7 +5590,6 @@ configPresetSchedule.clientJs(current.scheduleKnownIds) +
 '}' +
 'function onWatchColorViewToggle() {' +
 '  WATCH_COLOR_VIEW = !!document.getElementById("watchColorView").checked;' +
-'  try { localStorage.setItem("modernWatchColorView", WATCH_COLOR_VIEW ? "1" : "0"); } catch (e) { }' +
 '  renderColorPresetGrid();' +
 '}' +
 'function setColorPresetScheme(scheme) {' +
@@ -5459,7 +5601,15 @@ configPresetSchedule.clientJs(current.scheduleKnownIds) +
 '  if (typeof SCREEN_BW !== "undefined" && SCREEN_BW) { WATCH_COLOR_VIEW = false; if (wcBox) wcBox.parentNode.style.display = "none"; }' + // 1-bit screens have no colors to tone down
 '  if (wcBox) wcBox.checked = WATCH_COLOR_VIEW;' +
 '  var wcNote = document.getElementById("watchColorNote");' +
-'  if (wcNote) wcNote.style.display = WATCH_COLOR_VIEW ? "block" : "none";' +
+'  var wcInfo = document.getElementById("watchColorInfoBtn");' +
+'  if (wcInfo) wcInfo.style.display = SCREEN_BW ? "none" : "";' +
+'  var gridHost = document.getElementById("colorPresetPickerGrid");' +
+'  var darkGrid = CURRENT_PRESET_SCHEME === "night";' +
+'  gridHost.style.background = darkGrid ? "#15161a" : "#f3f3f1";' +
+'  gridHost.style.setProperty("--cs-tile", darkGrid ? "#15161a" : "#f3f3f1");' +
+'  gridHost.style.setProperty("--cs-tile-border", darkGrid ? "#33353c" : "#d4d4d0");' +
+'  gridHost.style.borderRadius = "10px";' +
+'  gridHost.style.transition = "background 260ms";' +
 '  var scheme = CURRENT_PRESET_SCHEME;' +
 '  var tabs = document.getElementById("colorPresetSchemeGroup").getElementsByClassName("mode-btn");' +
 '  for (var t = 0; t < tabs.length; t++) tabs[t].className = "mode-btn" + (tabs[t].getAttribute("data-scheme") === scheme ? " active" : "");' +
@@ -5492,6 +5642,7 @@ configPresetSchedule.clientJs(current.scheduleKnownIds) +
 '    var end = Math.min(idx + 4, canvases.length);' +
 '    for (; idx < end; idx++) { try { renderPreviewInto(canvases[idx], items[idx].c, scheme === "night" ? "night" : "day"); if (WATCH_COLOR_VIEW) applyWatchLook(canvases[idx]); } catch (e) { } }' +
 '    if (idx < canvases.length) later(step);' +
+'    else if (COLOR_PICKER_ON_DONE) { var cb = COLOR_PICKER_ON_DONE; COLOR_PICKER_ON_DONE = null; cb(); }' +
 '  }' +
 '  step();' +
 '  var sel = host.querySelector(".cs-cell.selected");' +

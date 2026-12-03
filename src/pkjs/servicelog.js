@@ -109,15 +109,13 @@ function serviceStatus(service) {
   return allFailed ? 'red' : 'yellow';
 }
 
-var SERVICES = ['weather', 'openweathermap', 'airquality', 'aurora', 'iss', 'flights', 'geocode'];
+var SERVICES = ['weather', 'airquality', 'aurora', 'iss', 'flights'];
 var SERVICE_LABELS = {
   weather: 'Weather',
-  openweathermap: 'OpenWeatherMap',
   airquality: 'Air quality',
   aurora: 'Aurora',
   iss: 'ISS',
-  flights: 'Flights',
-  geocode: 'Geocoding'
+  flights: 'Flights'
 };
 
 /**

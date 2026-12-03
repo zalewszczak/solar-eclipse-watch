@@ -6,6 +6,18 @@
 module.exports = [
   { version: '1.5.0', items: [
     'Round watch (Pebble Round 2) support',
+    'Weather, aurora, ISS, air quality and flights via plugins',
+    'No direct web services any more (extras plugin 1.1.0)',
+    'Color picker: watch colors first, night/day backdrop',
+    'COLOR scheme shows a gradient legend',
+    'Battery breakdown rows jump to the setting',
+    'Round complications picker redrawn',
+    'Settings popups have a close button',
+    'Color scheme view switch is a slider',
+    'Plugin slots kept across platforms',
+    'Lone edge complications are centered',
+    'Round bar sits lower',
+    'Font filter shows grid fonts first',
     'Round: layouts fit the circle, curved digital bar',
     'Round: fisheye sky option',
     'Separate settings per platform',

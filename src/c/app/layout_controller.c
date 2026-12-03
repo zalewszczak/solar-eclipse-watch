@@ -77,8 +77,8 @@ void layout_controller_handle_unobstructed(AnimationProgress progress) {
     if (new_top < 0) new_top = 0;
 
     GRect frame = layer_get_frame(clock_display_panel_layer());
-    if (frame.origin.y != new_top - DIGITAL_BAR_CURVE) { // round: the panel layer reaches up by the arc height
-      frame.origin.y = new_top - DIGITAL_BAR_CURVE;
+    if (frame.origin.y != new_top - DIGITAL_BAR_CURVE + DIGITAL_BAR_DROP) { // round: the panel layer reaches up by the arc height, less the drop
+      frame.origin.y = new_top - DIGITAL_BAR_CURVE + DIGITAL_BAR_DROP;
       layer_set_frame(clock_display_panel_layer(), frame);
       layer_mark_dirty(clock_display_panel_layer());
     }
@@ -86,8 +86,8 @@ void layout_controller_handle_unobstructed(AnimationProgress progress) {
     if (s_canvas_layer) {
       GRect canvas_frame = layer_get_frame(s_canvas_layer);
       // Round: the sky reaches DIGITAL_BAR_CURVE px under the bar so nothing is left bare beside the arc.
-      if (canvas_frame.size.h != new_top + DIGITAL_BAR_CURVE) {
-        canvas_frame.size.h = new_top + DIGITAL_BAR_CURVE;
+      if (canvas_frame.size.h != new_top + DIGITAL_BAR_CURVE + DIGITAL_BAR_DROP) {
+        canvas_frame.size.h = new_top + DIGITAL_BAR_CURVE + DIGITAL_BAR_DROP;
         layer_set_frame(s_canvas_layer, canvas_frame);
         background_layer_set_data(s_canvas_layer, s_data);
       }
@@ -178,10 +178,10 @@ void layout_controller_apply(void) {
     grid_display_create_panel(root, GRect(0, 0, bounds.size.w, bounds.size.h));
   } else {
     const int16_t bar_top = bounds.size.h - DIGITAL_PANEL_H;
-    s_canvas_layer = background_layer_create(GRect(0, 0, bounds.size.w, bar_top + DIGITAL_BAR_CURVE)); // the sky continues under the bar's arc
+    s_canvas_layer = background_layer_create(GRect(0, 0, bounds.size.w, bar_top + DIGITAL_BAR_CURVE + DIGITAL_BAR_DROP)); // the sky continues under the bar's arc
     layer_add_child(root, s_canvas_layer);
 
-    clock_display_create_panel(root, GRect(0, bar_top - DIGITAL_BAR_CURVE, bounds.size.w, DIGITAL_PANEL_H + DIGITAL_BAR_CURVE));
+    clock_display_create_panel(root, GRect(0, bar_top - DIGITAL_BAR_CURVE + DIGITAL_BAR_DROP, bounds.size.w, DIGITAL_PANEL_H + DIGITAL_BAR_CURVE - DIGITAL_BAR_DROP));
     clock_display_apply_font();
   }
 

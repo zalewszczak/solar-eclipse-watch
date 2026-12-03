@@ -1,7 +1,7 @@
 /**
  * overhead-objects.js -- the shake ("Planet Seek") view's dynamic list of
  * things currently overhead: the ISS (reusing iss.js's existing Celestrak
- * fetch) and/or nearby flights (flights.js's OpenSky fetch), combined into
+ * fetch) and/or nearby flights (aircraft from the Modern extras plugin), combined into
  * one small, generic {az, alt, label} list and sent to the watch as a
  * single packed OVERHEAD_OBJECTS blob (see message-encoder.js's
  * overheadObjectsBytes() for the wire format).
@@ -15,6 +15,7 @@
  */
 
 var iss = require('./iss');
+var extrasSource = require('./weather/extras-source');
 var flights = require('./flights');
 var servicelog = require('./servicelog');
 
@@ -50,16 +51,19 @@ function buildOverheadObjectList(lat, lon, opts, cb) {
 
   if (opts.showIss) {
     pending++;
-    iss.getIssPosition(lat, lon, function (err, pos) {
-      var cls = servicelog.recordAttempt('iss', err);
-      if (!err && pos.alt > 0) {
-        objects.push({ az: pos.az, alt: pos.alt, label: 'ISS' });
-      } else if (err) {
-        hadError = true;
-        console.log('eclipse-watch: ISS fetch failed (overhead objects) - ' + err.message);
+    extrasSource.fetchSpace(function (spaceErr, space) {
+      function after(err, pos) {
+        servicelog.recordAttempt('iss', err);
+        if (!err && pos.alt > 0) {
+          objects.push({ az: pos.az, alt: pos.alt, label: 'ISS' });
+        } else if (err) {
+          hadError = true;
+          console.log('eclipse-watch: ISS failed (overhead objects) - ' + err.message);
+        }
+        finish();
       }
-      void cls;
-      finish();
+      if (spaceErr) return after(spaceErr, null);
+      iss.getIssPosition(space.issElements, lat, lon, after);
     });
   }
 

@@ -62,70 +62,11 @@
       },
       {
         "name": "Internet",
-        "reason": "Reads the weather, cloud cover and forecasts for your location (Open-Meteo, no account needed).",
-        "parameters": {
-          "domains": [
-            "api.open-meteo.com"
-          ]
-        }
-      },
-      {
-        "name": "Internet",
-        "reason": "Reads the air quality for your location (Open-Meteo). Only used by the air quality complication.",
-        "required": false,
-        "parameters": {
-          "domains": [
-            "air-quality-api.open-meteo.com"
-          ]
-        }
-      },
-      {
-        "name": "Internet",
-        "reason": "Reads the geomagnetic Kp index (aurora chance) from NOAA. Only used by the aurora complication.",
-        "required": false,
-        "parameters": {
-          "domains": [
-            "services.swpc.noaa.gov"
-          ]
-        }
-      },
-      {
-        "name": "Internet",
-        "reason": "Reads the ISS orbit from CelesTrak. Only used by the ISS complications.",
-        "required": false,
-        "parameters": {
-          "domains": [
-            "celestrak.org"
-          ]
-        }
-      },
-      {
-        "name": "Internet",
-        "reason": "Looks up the name of your place and searches for places in settings (OpenStreetMap). Optional: the place name stays empty without it.",
+        "reason": "Searches for places in the settings page (OpenStreetMap). Optional: place search does not work without it.",
         "required": false,
         "parameters": {
           "domains": [
             "nominatim.openstreetmap.org"
-          ]
-        }
-      },
-      {
-        "name": "Internet",
-        "reason": "Reads weather from OpenWeatherMap, only when you choose it and enter your own API key in settings.",
-        "required": false,
-        "parameters": {
-          "domains": [
-            "api.openweathermap.org"
-          ]
-        }
-      },
-      {
-        "name": "Internet",
-        "reason": "Reads nearby flights (OpenSky Network). Only used by the flights display.",
-        "required": false,
-        "parameters": {
-          "domains": [
-            "opensky-network.org"
           ]
         }
       },

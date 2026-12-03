@@ -74,6 +74,24 @@ static void round_corner_slot(FeaturesState *state, int slot, int corner, int16_
   const EclipseData *d = state->data;
   round_slot(state, slot, d->corner_primitive_ids[corner], d->corner_color_mode[corner], box_y, mode);
 }
+
+// A group of edge slots (rows listed top to bottom) that is only partly active: one active slot is centred in the
+// group's span, several are spread over it, so a lone complication sits in the middle of its edge instead of at the
+// end of an empty pair. Fully active (or fully empty) groups keep their rows.
+static void round_spread_group(FeaturesState *state, const int *slots, const int16_t *rows, int n, int mode) {
+  int idx[4], k = 0;
+  for (int i = 0; i < n && k < 4; i++) {
+    if (state->slots[slots[i]].active) idx[k++] = i;
+  }
+  if (k == 0 || k == n) return;
+  const int16_t first = rows[0], last = rows[n - 1];
+  for (int j = 0; j < k; j++) {
+    const int16_t y = k == 1 ? (first + last) / 2 : first + (last - first) * j / (k - 1);
+    FeatureSlot *slot = &state->slots[slots[idx[j]]];
+    slot->top_offset = y + 2;
+    slot->middle_inset = mode == RSLOT_CENTER ? 0 : round_chord_inset(y);
+  }
+}
 #endif
 
 void feature_layout_recompute(FeaturesState *state) {
@@ -250,6 +268,11 @@ void feature_layout_recompute(FeaturesState *state) {
     round_edge_slot(state, SLOT_LEFT_L2, 5, 130, RSLOT_LEFT);
     round_edge_slot(state, SLOT_RIGHT_L1, 6, 106, RSLOT_RIGHT);
     round_edge_slot(state, SLOT_RIGHT_L2, 7, 130, RSLOT_RIGHT);
+    { static const int up[] = {SLOT_UPPER_L1, SLOT_UPPER_L2}, dn[] = {SLOT_BOTTOM_L1, SLOT_BOTTOM_L2};
+      static const int lf[] = {SLOT_LEFT_L1, SLOT_LEFT_L2}, rt[] = {SLOT_RIGHT_L1, SLOT_RIGHT_L2};
+      static const int16_t r_up[] = {8, 26}, r_dn[] = {210, 228}, r_side[] = {106, 130};
+      round_spread_group(state, up, r_up, 2, RSLOT_CENTER); round_spread_group(state, dn, r_dn, 2, RSLOT_CENTER);
+      round_spread_group(state, lf, r_side, 2, RSLOT_LEFT); round_spread_group(state, rt, r_side, 2, RSLOT_RIGHT); }
   } else if (is_big_digital) {
     // Big digital: three lines above (upper 1-2 + top-left corner slot), three below (bottom 1-2 + bottom-left
     // corner slot) and two on each side.
@@ -263,6 +286,11 @@ void feature_layout_recompute(FeaturesState *state) {
     round_edge_slot(state, SLOT_LEFT_L2, 5, 130, RSLOT_LEFT);
     round_edge_slot(state, SLOT_RIGHT_L1, 6, 106, RSLOT_RIGHT);
     round_edge_slot(state, SLOT_RIGHT_L2, 7, 130, RSLOT_RIGHT);
+    { static const int up[] = {SLOT_UPPER_L1, SLOT_UPPER_L2, SLOT_CORNER_TL}, dn[] = {SLOT_CORNER_BL, SLOT_BOTTOM_L1, SLOT_BOTTOM_L2};
+      static const int lf[] = {SLOT_LEFT_L1, SLOT_LEFT_L2}, rt[] = {SLOT_RIGHT_L1, SLOT_RIGHT_L2};
+      static const int16_t r_up[] = {4, 22, 40}, r_dn[] = {196, 214, 232}, r_side[] = {106, 130};
+      round_spread_group(state, up, r_up, 3, RSLOT_CENTER); round_spread_group(state, dn, r_dn, 3, RSLOT_CENTER);
+      round_spread_group(state, lf, r_side, 2, RSLOT_LEFT); round_spread_group(state, rt, r_side, 2, RSLOT_RIGHT); }
   } else if (!is_analog) {
     // Digital top / bar. Main complication on the sky side of the clock, one more on the screen edge on the
     // clock's far side (BOTTOM_L2), the two-line left/right edge groups (always available) and, tied to
@@ -270,7 +298,7 @@ void feature_layout_recompute(FeaturesState *state) {
     const int16_t H = DIGITAL_PANEL_H, bar_top = PBL_DISPLAY_HEIGHT - H;
     const uint8_t sides = feature_layout_digital_side_mode(d->bottom_style);
     const bool left_on = sides == 3 || sides == 4, right_on = sides == 2 || sides == 4;
-    const int16_t main_y = is_digital_top ? H - 26 : bar_top - 2;
+    const int16_t main_y = is_digital_top ? H - 26 : bar_top - 2 + DIGITAL_BAR_DROP * 2 / 5; // bar: the arc is lower now, so the main line follows it
     round_edge_slot(state, SLOT_BOTTOM_L1, 2, main_y, RSLOT_CENTER);
     round_edge_slot(state, SLOT_BOTTOM_L2, 3, is_digital_top ? 4 : PBL_DISPLAY_HEIGHT - 28, RSLOT_CENTER);
     const int16_t mid_shift = is_digital_top ? 0 : -8; // keep the edge groups clear of the panel

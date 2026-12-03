@@ -28,6 +28,20 @@ function conditionFromWmoCode(code) {
 // Only content 32 (current temperature + weather icon) consumes this for
 // now; every other temperature-shaped content (5, 73, 76, 87-95, ...)
 // still converts on the watch until a later pass migrates them too.
+function weatherDetailClass(code, cloudPct) {
+  if (code === 45 || code === 48) return 3;
+  if (code === 51 || code === 53 || code === 55) return 4;
+  if (code === 56 || code === 57 || code === 66 || code === 67) return 9;
+  if (code === 65 || code === 82) return 6;
+  if (code === 61 || code === 63 || code === 80 || code === 81) return 5;
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 7;
+  if (code === 95 || code === 96 || code === 99) return 8;
+  var c = (typeof cloudPct === 'number' && !isNaN(cloudPct)) ? cloudPct : 0;
+  if (c < 20) return 0;
+  if (c < 60) return 1;
+  return 2;
+}
+
 function formatTempDisplay(tempCRaw, tempUnitCode) {
   if (typeof tempCRaw !== 'number' || isNaN(tempCRaw)) return '';
   var c = Math.round(tempCRaw); // WEATHER_TEMP_C itself is sent Math.round()ed -- match it
@@ -322,6 +336,7 @@ function weatherConditionColorByte(conditionCode, cloudPct, rainChancePct) {
 }
 
 module.exports = {
+  weatherDetailClass: weatherDetailClass,
   SEVEN_STOP_GRADIENT_STOPS: SEVEN_STOP_GRADIENT_STOPS,
   conditionFromWmoCode: conditionFromWmoCode,
   formatTempDisplay: formatTempDisplay,
