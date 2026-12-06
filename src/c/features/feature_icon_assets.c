@@ -141,10 +141,18 @@ void feature_icon_assets_draw_styled(GContext *ctx, GPoint top_left, const IconR
 
 
 
+// Which half of an icon the next draw call paints: 0 outline + art, 1 outline only, 2 art only. The renderer paints
+// every outline of a feature first and every art second, so one icon's outline can never land on its neighbour's art.
+static uint8_t s_paint_phase;
+void feature_icon_assets_set_phase(uint8_t phase) { s_paint_phase = phase; }
+static uint8_t s_draw_phase = FEATURE_PHASE_ALL;
+void feature_draw_set_phase(uint8_t phase) { s_draw_phase = phase; }
+uint8_t feature_draw_phase(void) { return s_draw_phase; }
+
 void feature_icon_assets_draw_styled_with_outline(GContext *ctx, GPoint pos, const IconResourceSet *set, uint8_t style,
                                                    uint8_t outline_style, GColor outline_color, GColor color,
                                                    int16_t w, int16_t h) {
-  if (outline_style != 0) {
+  if (outline_style != 0 && s_paint_phase != 2) {
     // Full color art has no transparent-ink channel to tint, so its outline
     // pass borrows the hollow set's silhouette instead (same trick the old
     // per-style weather switch used).
@@ -180,7 +188,7 @@ void feature_icon_assets_draw_styled_with_outline(GContext *ctx, GPoint pos, con
       }
     }
   }
-  feature_icon_assets_draw_styled(ctx, pos, set, style, color, w, h);
+  if (s_paint_phase != 1) feature_icon_assets_draw_styled(ctx, pos, set, style, color, w, h);
 }
 
 

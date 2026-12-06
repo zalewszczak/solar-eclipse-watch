@@ -555,12 +555,7 @@ module.exports =
 '  var cornerPx = Math.max(7, Math.min(22, Math.round(cornerEntry.height * cornerScale)));' +
 '  var cornerFontCss = canvasFontFor(cornerOpt.getAttribute("data-preview") || "", cornerPx, cornerFontSel.value);' +
 '  var lineH = Math.round(cornerPx * 1.4);' +
-'  if (IS_ROUND) {' + // round: grid/big digital/digital layouts place everything in drawRoundSlots(); analog has the 4 corner slots at the edges
-'    if (document.getElementById("bottomStyleValue").value !== "analog") return;' +
-'    var ra = cornerScale, rc = [["cornerTL", 52, "left"], ["cornerTR", 52, "right"], ["cornerBL", 184, "left"], ["cornerBR", 184, "right"]];' +
-'    rc.forEach(function (c) { drawCornerSlot(ctx, c[0], c[0] + "Color", c[2] === "left" ? roundChordInset(c[1]) * ra : w - roundChordInset(c[1]) * ra, (c[1] + 3) * ra, c[2], colors, cornerFontCss); });' +
-'    return;' +
-'  }' +
+'  if (IS_ROUND) { drawRoundSlots(ctx, w, h, colors, "analog"); return; }' + // round: every layout places its slots in drawRoundSlots(); analog has no corner slots on round
 '  if (slotAvailable("cornerTLWrap")) drawCornerSlot(ctx, "cornerTL", "cornerTLColor", 5, topY + 5, "left", colors, cornerFontCss);' +
 '  if (slotAvailable("cornerTRWrap")) drawCornerSlot(ctx, "cornerTR", "cornerTRColor", w - 5, topY + 5, "right", colors, cornerFontCss);' +
 '  if (slotAvailable("cornerBLWrap")) drawCornerSlot(ctx, "cornerBL", "cornerBLColor", 5, bottomY - 14, "left", colors, cornerFontCss);' +
@@ -785,9 +780,9 @@ module.exports =
 // Mirrors draw_hand_outline_from_geometry(): a genuine 1px perimeter
 // trace, drawn OUTSIDE hollow\'s own inline ring (this is a completely
 // separate pass/setting on the watch -- see HandConfig.outline_enabled).
-'function drawHandGeometryOutline(ctx, geo, color, translucent) {' +
+'function drawHandGeometryOutline(ctx, geo, color, translucent, thick) {' +
 '  ctx.globalAlpha = translucent ? 0.5 : 1;' +
-'  ctx.strokeStyle = color; ctx.lineWidth = 1;' +
+'  ctx.strokeStyle = color; ctx.lineWidth = thick ? 3 : 1;' +
 '  handGeometryPaths(geo).forEach(function (pathFn) { pathFn(ctx); ctx.stroke(); });' +
 '  ctx.globalAlpha = 1;' +
 '}' +
@@ -821,12 +816,10 @@ module.exports =
 // screen) into this preview canvas\'s own smaller pixel space via
 // `scale` -- length/width/offsets/shadow distance all need it,
 // anything already a ratio/flag/enum doesn\'t. Reads the popup\'s own
-// LIVE draft fields (hePopupPrefix) while that hand\'s editor is open
-// (s_openHandEditorKind), so every slider drag updates the preview in
-// real time -- see s_openHandEditorKind\'s own comment -- and the
-// committed handHour*/handMin*/handSec* hidden fields otherwise.
+// handHour*/handMin*/handSec* hidden fields (the Hands style popup copies
+// its live fields into them before every preview draw).
 'function readHandConfig(kind, scale) {' +
-'  var prefix = (s_openHandEditorKind === kind) ? hePopupPrefix(kind) : heHiddenPrefix(kind);' +
+'  var prefix = heHiddenPrefix(kind);' +   // while the Hands style popup is open, hpBeforePreview() copies its fields here first
 '  function num(field, def) { var el = document.getElementById(prefix + field); var v = el ? parseFloat(el.value) : NaN; return isNaN(v) ? def : v; }' +
 '  function str(field, def) { var el = document.getElementById(prefix + field); return el ? el.value : def; }' +
 '  function bool(field) {' +
@@ -842,8 +835,9 @@ module.exports =
 '    middleOffset: num("MiddleOffset", 0) * scale,' +
 '    secondaryWidth: num("SecondaryWidth", 6) * scale,' +
 '    color: str("Color", "0"),' +
-'    outlineEnabled: bool("OutlineEnabled"),' +
-'    outlineColor: str("OutlineColor", "0"),' +
+'    outlineEnabled: (str("OutlineEnabled", "false") === "true" || str("OutlineEnabled", "false") === "thick"),' +
+'    outlineColor: str("OutlineColor", "0").replace("t", ""),' +
+'    outlineThick: str("OutlineEnabled", "false") === "thick",' +
 '    translucent: bool("Translucent"),' +
 '    shadowEnabled: bool("ShadowEnabled"),' +
 '    shadowDistance: num("ShadowDistance", 2) * scale,' +
@@ -857,7 +851,7 @@ module.exports =
 '  drawHandShadow(ctx, cx, cy, angle, cfg, shadowAngleDeg, shadowTranslucentStyle);' +
 '  var geo = computeHandGeometry(cx, cy, angle, cfg);' +
 '  if (cfg.outlineEnabled) {' +
-'    drawHandGeometryOutline(ctx, geo, resolveHandPreviewColor(cfg.outlineColor, colors) || colors.text, cfg.translucent);' +
+'    drawHandGeometryOutline(ctx, geo, resolveHandPreviewColor(cfg.outlineColor, colors) || colors.text, cfg.translucent, cfg.outlineThick);' +
 '  }' +
 '  var fillColor = resolveHandPreviewColor(cfg.color, colors);' +
 '  if (fillColor) drawHandGeometryFill(ctx, geo, fillColor, cfg.translucent, cfg.hollow, cfg.hollowThickness);' +
@@ -1126,10 +1120,11 @@ module.exports =
 '  var ccRadius = (parseFloat(document.getElementById("centerCircleRadius").value) || 0) * scale;' +
 '  if (ccRadius > 0) {' +
 '    var ccColor = resolveHandPreviewColor(document.getElementById("centerCircleColor").value, colors) || colors.text;' +
-'    var ccOut = document.getElementById("centerCircleOutline").value;' +
+'    var ccOut = document.getElementById("centerCircleOutline").value, ccThick = ccOut.charAt(0) === "t";' +
+'    if (ccThick) ccOut = ccOut.slice(1);' +
 '    if (ccOut !== "off") {' +
 '      ctx.fillStyle = resolveHandPreviewColor(ccOut, colors) || colors.text;' +
-'      ctx.beginPath(); ctx.arc(cx, cy, ccRadius + scale * 1.5, 0, 2 * Math.PI); ctx.fill();' +
+'      ctx.beginPath(); ctx.arc(cx, cy, ccRadius + scale * (ccThick ? 2.5 : 1.5), 0, 2 * Math.PI); ctx.fill();' +
 '    }' +
 '    ctx.fillStyle = ccColor;' +
 '    ctx.beginPath(); ctx.arc(cx, cy, ccRadius, 0, 2 * Math.PI); ctx.fill();' +
@@ -1203,6 +1198,13 @@ module.exports =
 '  }' +
 '  function edge(name, boxY, mode) { put(name + "Content", name + "Color", boxY, mode); }' +
 '  function corner(name, boxY, mode) { put(name, name + "Color", boxY, mode); }' +
+'  if (rmode === "analog") {' +
+'    edge("upperMiddleLine1", 30, "center"); edge("upperMiddleLine2", 48, "center");' +
+'    edge("bottomMiddleLine1", 194, "center"); edge("bottomMiddleLine2", 212, "center");' +
+'    edge("middleLeftLine1", 106, "left"); edge("middleLeftLine2", 130, "left");' +
+'    edge("middleRightLine1", 106, "right"); edge("middleRightLine2", 130, "right");' +
+'    return;' +
+'  }' +
 '  if (rmode === "grid" || rmode === "bigdigital") {' +
 '    var big = rmode === "bigdigital";' +
 '    edge("upperMiddleLine1", big ? 4 : 8, "center"); edge("upperMiddleLine2", big ? 22 : 26, "center");' +
@@ -1365,6 +1367,7 @@ module.exports =
 // A font or icon image that finishes loading lands here: keep the slot
 // editor's own preview (if it is open) in step with the main one.
 '  if (typeof CURRENT_SLOT_KEY !== "undefined" && CURRENT_SLOT_KEY && typeof renderSlotEditPreview === "function") { try { renderSlotEditPreview(); } catch (e) {} }' +
+'  if (typeof hpBeforePreview === "function") hpBeforePreview();' +
 '  var canvas = document.getElementById("previewCanvas");' +
 '  if (!canvas || !canvas.getContext) return;' +
 // Night colors only take over the preview when night mode is actually
@@ -1373,7 +1376,9 @@ module.exports =
 // the watch, so what the preview shows right now tracks whichever
 // scheme the watch itself would actually be using at this moment.
 '  var nightActive = document.getElementById("nightEnabled").checked && currentSkyPhase(new Date()) === "night";' +
-'  renderPreviewInto(canvas, nightActive ? nightColors() : dayColors());' +
+'  var activeColors = nightActive ? nightColors() : dayColors();' +
+'  renderPreviewInto(canvas, activeColors);' +
+'  if (typeof hpDrawPreview === "function") hpDrawPreview(activeColors);' +
 '}' +
 // Draws the whole watch preview (current settings) onto any canvas with the given {bg,text,accent} colors. The main
 // preview uses the active scheme; the color scheme picker calls it once per scheme to show realistic thumbnails
@@ -1387,7 +1392,7 @@ module.exports =
 '  var skyMode = document.getElementById("skyMode").value || "0";' +
 '  var styleVal = document.getElementById("bottomStyleValue").value;' +
 '  var secondsBox = document.getElementById("showSeconds");' +
-'  var showSeconds = secondsBox.checked && !secondsBox.disabled;' +
+'  var showSeconds = (secondsBox.checked && !secondsBox.disabled) || (typeof previewForceSeconds !== "undefined" && previewForceSeconds);' +
 
 '  if (styleVal === "analog") {' +
 '    drawSkyLayer(ctx, 0, 0, w, h, skyMode, phase);' +

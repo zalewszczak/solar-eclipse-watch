@@ -282,7 +282,8 @@ function handColorFieldCode(key, fallback) { return clampInt(getSetting(key, fal
 // A hand's own color additionally allows 3 = "none" (skip the fill) --
 // outline color and the center circle color don't get that option.
 function handMainColorFieldCode(key, fallback) { return clampInt(getSetting(key, fallback), 0, 3, fallback); }
-function handOutlineEnabledCode(key) { return getSetting(key, 'false') === 'true' ? 1 : 0; }
+// 'false' = none, 'true' = thin, 'thick' = thick: the hand's own outline width, independent of the complications outline
+function handOutlineEnabledCode(key) { var v = getSetting(key, 'false'); return v === 'thick' ? 2 : (v === 'true' ? 1 : 0); }
 function handTranslucentCode(key) { return getSetting(key, 'false') === 'true' ? 1 : 0; }
 function handShadowEnabledCode(key) { return getSetting(key, 'false') === 'true' ? 1 : 0; }
 // 0-359 degrees, same "0 = 12 o'clock, clockwise" convention as every
@@ -346,10 +347,13 @@ function handSecHollowCode() { return handHollowCode('CONFIG_HAND_SEC_HOLLOW'); 
 function handSecHollowThicknessCode() { return handHollowThicknessCode('CONFIG_HAND_SEC_HOLLOW_THICKNESS'); }
 
 function centerCircleRadiusCode() { return clampInt(getSetting('CONFIG_CENTER_CIRCLE_RADIUS', '3'), 0, 30, 3); }
-// 0 = no outline, else the outline colour (0 main, 1 accent, 2 background) + 1.
+// 0 = no outline, else the outline colour (0 main, 1 accent, 2 background) + 1, plus 3 for a thick outline
+// (stored as "off", "0".."2" thin or "t0".."t2" thick).
 function centerCircleOutlineCode() {
-  var v = getSetting('CONFIG_CENTER_CIRCLE_OUTLINE', 'off');
-  return v === 'off' ? 0 : clampInt(v, 0, 2, 0) + 1;
+  var v = String(getSetting('CONFIG_CENTER_CIRCLE_OUTLINE', 'off'));
+  if (v === 'off') return 0;
+  var thick = v.charAt(0) === 't';
+  return clampInt(thick ? v.slice(1) : v, 0, 2, 0) + 1 + (thick ? 3 : 0);
 }
 function centerCircleColorCode() { return handColorFieldCode('CONFIG_CENTER_CIRCLE_COLOR', 0); }
 

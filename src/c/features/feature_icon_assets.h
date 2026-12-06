@@ -36,4 +36,13 @@ void feature_icon_assets_draw_bitmap_tinted_sized(GContext *ctx, GBitmap *bmp, G
 // the compiled binary small as more icons and styles are added.
 uint32_t feature_icon_assets_resolve_styled(const IconResourceSet *set, uint8_t style);
 void feature_icon_assets_draw_styled(GContext *ctx, GPoint top_left, const IconResourceSet *set, uint8_t style, GColor color, int16_t w, int16_t h);
+void feature_icon_assets_set_phase(uint8_t phase);
+
+// Complications are painted in two passes so that no outline ever lands on a neighbouring icon or text: first the
+// outlines (and pills) of EVERY slot, then every fill. FEATURE_PHASE_ALL = outline then fill per feature.
+#define FEATURE_PHASE_ALL 0
+#define FEATURE_PHASE_OUTLINE 1
+#define FEATURE_PHASE_FILL 2
+void feature_draw_set_phase(uint8_t phase);
+uint8_t feature_draw_phase(void);
 void feature_icon_assets_draw_styled_with_outline(GContext *ctx, GPoint pos, const IconResourceSet *set, uint8_t style, uint8_t outline_style, GColor outline_color, GColor color, int16_t w, int16_t h);

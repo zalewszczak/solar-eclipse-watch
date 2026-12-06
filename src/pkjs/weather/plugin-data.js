@@ -81,7 +81,7 @@ function readOnce(spec, timeoutMs, permissionKind, cb) {
     if (handle && typeof handle.unsubscribe === 'function') { try { handle.unsubscribe(); } catch (e) { } }
     cb(err, value);
   }
-  timer = setTimeout(function () { finish(new Error('plugin timed out')); }, timeoutMs);
+  timer = setTimeout(function () { finish(new Error('plugin ' + spec.item + ' timed out after ' + Math.round(timeoutMs / 1000) + ' s')); }, timeoutMs);
   try {
     var req = { category: spec.category, item: spec.item, properties: spec.properties,
       onData: function (env) {
@@ -92,8 +92,11 @@ function readOnce(spec, timeoutMs, permissionKind, cb) {
       },
       onError: function (err) {
         if (permissionKind) permissions.mark(permissionKind, !!err && err.code === 'PERMISSION_DENIED');
-        finish(new Error('plugin: ' + ((err && err.code) || 'error')));
+        var code = (err && err.code) || 'error', msg = err && err.message ? ' - ' + err.message : '';
+        console.log('plugin ' + spec.category + '/' + spec.item + ' error: ' + code + msg);
+        finish(new Error('plugin ' + spec.item + ': ' + code + msg));
       } };
+    req.limit = 1; // the Android Pebble app answers UNKNOWN to a request without a limit
     if (spec.plugin) req.plugin = spec.plugin;
     handle = Pebble.subscribeToSource(req);
     if (done && handle && typeof handle.unsubscribe === 'function') { try { handle.unsubscribe(); } catch (e) { } }

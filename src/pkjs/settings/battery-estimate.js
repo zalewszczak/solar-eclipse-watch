@@ -213,20 +213,19 @@ function estimateBatteryUsage(s, env) {
   // ---- hands --------------------------------------------------------------------------------------------
   var hands = analog ? [['HOUR'], ['MIN']] : [];
   if (secondHand && analog) hands.push(['SEC']);
-  var nTrans = 0, nOutline = 0, nShadow = 0, nHollow = 0;
+  var nTrans = 0, nOutline = 0, nThickOutline = 0, nShadow = 0, nHollow = 0;
   hands.forEach(function (h) {
     var p = 'CONFIG_HAND_' + h[0] + '_';
     if (on(s[p + 'TRANSLUCENT'])) nTrans++;
-    if (on(s[p + 'OUTLINE_ENABLED'])) nOutline++;
+    if (on(s[p + 'OUTLINE_ENABLED']) || s[p + 'OUTLINE_ENABLED'] === 'thick') { nOutline++; if (s[p + 'OUTLINE_ENABLED'] === 'thick') nThickOutline++; }
     if (on(s[p + 'SHADOW_ENABLED'])) nShadow++;
     if (on(s[p + 'HOLLOW'])) nHollow++;
   });
-  var thickHands = outlineStyle === 2;
   var shadowDithered = s.CONFIG_SHADOW_TRANSLUCENT === undefined ? true : on(s.CONFIG_SHADOW_TRANSLUCENT);
   add('hand_translucent', 'Semi-transparent hands', nTrans * K.HAND_TRANSLUCENT * dm,
       nTrans + (nTrans === 1 ? ' hand is' : ' hands are') + ' drawn pixel by pixel instead of filled.' + frameNote);
-  add('hand_outline', 'Hand outlines', nOutline * (thickHands ? K.HAND_OUTLINE_THICK : K.HAND_OUTLINE) * dm,
-      nOutline + (nOutline === 1 ? ' hand has' : ' hands have') + (thickHands ? ' a thick outline (drawn 9 times).' : ' an outline.') + frameNote);
+  add('hand_outline', 'Hand outlines', ((nOutline - nThickOutline) * K.HAND_OUTLINE + nThickOutline * K.HAND_OUTLINE_THICK) * dm,
+      nOutline + (nOutline === 1 ? ' hand has' : ' hands have') + (nThickOutline ? ' an outline (' + nThickOutline + ' thick, drawn 9 times).' : ' an outline.') + frameNote);
   add('hand_shadow', 'Hand shadows', nShadow * (shadowDithered ? K.HAND_SHADOW_DITHERED : K.HAND_SHADOW) * dm,
       nShadow + (nShadow === 1 ? ' hand casts' : ' hands cast') + ' a shadow' + (shadowDithered ? ' (dithered, pixel by pixel).' : '.') + frameNote);
   add('hand_hollow', 'Hollow hands', nHollow * K.HAND_HOLLOW * dm,

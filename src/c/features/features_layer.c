@@ -15,10 +15,16 @@ static void features_layer_update_proc(Layer *layer, GContext *ctx) {
   GFont font = feature_controller_font(state->data->corner_font);
   int16_t font_h = font_lookup_height(state->data->corner_font);
   int16_t font_offset = font_lookup_y_offset(state->data->corner_font);
-  for (int i = 0; i < FEATURES_MAX_SLOTS; i++) {
-    feature_render_draw_slot(ctx, bounds, &state->slots[i], font, font_h, font_offset,
-                             state->data->outline_style, state->data->icon_style);
+  // With outlines on, every slot's outlines (and pill) are drawn first and every fill after.
+  bool two_pass = state->data->outline_style != 0;
+  for (int pass = 0; pass < (two_pass ? 2 : 1); pass++) {
+    feature_draw_set_phase(two_pass ? (pass == 0 ? FEATURE_PHASE_OUTLINE : FEATURE_PHASE_FILL) : FEATURE_PHASE_ALL);
+    for (int i = 0; i < FEATURES_MAX_SLOTS; i++) {
+      feature_render_draw_slot(ctx, bounds, &state->slots[i], font, font_h, font_offset,
+                               state->data->outline_style, state->data->icon_style);
+    }
   }
+  feature_draw_set_phase(FEATURE_PHASE_ALL);
   feature_icon_assets_end_paint();   // the icon atlases are only kept for one paint
 }
 

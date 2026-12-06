@@ -209,6 +209,17 @@ test('phone battery and music title', () => {
   assert.strictEqual(one(PRIM.PRIM_MEDIA_TITLE_TEXT, ctx({ music: { state: 2, title: '', artist: '' } }), 0).text, '--');
 });
 
+test('music title variants: combined, lines and scrolling', () => {
+  const c = ctx({ music: { state: 1, title: 'A rather long track title here', artist: 'Some Band' } });
+  assert.strictEqual(one(PRIM.PRIM_MEDIA_TITLE_TEXT, c, 0x92).text, 'A rather long track title here - Some Band');
+  assert.ok(one(PRIM.PRIM_MEDIA_TITLE_TEXT, c, 0x92).flags & F.TICKER, 'combined text scrolls');
+  assert.ok(one(PRIM.PRIM_MEDIA_TITLE_TEXT, c, 0x90).flags & F.TICKER, 'whole title scrolls');
+  assert.strictEqual(one(PRIM.PRIM_MEDIA_TITLE_TEXT, c, 0x20).text, 'track title');
+  assert.strictEqual(one(PRIM.PRIM_MEDIA_TITLE_TEXT, c, 0x20).flags & F.TICKER, 0);
+  assert.strictEqual(one(PRIM.PRIM_MEDIA_TITLE_TEXT, c, 0x30).text, 'here');
+  assert.strictEqual(one(PRIM.PRIM_MEDIA_TITLE_TEXT, c, 0x21).text.trim(), '');
+});
+
 test('errors reach the astronomy slots in red, forced', () => {
   const c = weatherCtx();
   c.s.errorCode = 3;

@@ -97,7 +97,7 @@ var colorRoleButtonGroupHtml = configTemplate.colorRoleButtonGroupHtml;
 // page ends up as one self-contained data: URI with no server behind
 // it). Missing entries (a style with no PNG provided yet) are handled
 // gracefully wherever this is used below, not treated as an error.
-var MARKER_PREVIEW_IMAGES = require('./data/generated/marker-preview-images');
+var MARKER_PREVIEW_IMAGES = require('./platform').shapeImages(require('./data/generated/marker-preview-images'));
 
 // Base64 data: URIs for the hand style picker popup's 9 buttons
 // (resources/infographics/hands<n>.png -- see
@@ -264,10 +264,13 @@ var configBattery = require('./config/config-battery');
 var colorLegends = require('./settings/color-legends');
 var CHANGELOG = require('./data/changelog');
 var configHands = require('./config/config-hands');
+var configPluginStyles = require('./config/config-plugin-styles');
 var handHiddenInputsHtml = configHands.handHiddenInputsHtml;
 var HAND_COPY_SOURCE = configHands.HAND_COPY_SOURCE;
 var HAND_COPY_SOURCE_LABEL = configHands.HAND_COPY_SOURCE_LABEL;
-var handEditorModalHtml = configHands.handEditorModalHtml;
+var handEditorBodyHtml = configHands.handEditorBodyHtml;
+var handShadowBodyHtml = configHands.handShadowBodyHtml;
+var outlineOptionsHtml = configHands.outlineOptionsHtml;
 
 
 /**
@@ -951,7 +954,20 @@ configBattery.css(!current.liveMode) +
 '  @keyframes donate-bead-2 { 0%, 58% { opacity: 0; transform: scale(.2); } 59%, 64% { opacity: .95; transform: scale(1.2); } 66%, 100% { opacity: 0; transform: scale(.2); } }' +
 '  .hand-editor-diagram { width: 100%; height: auto; display: block; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 10px; flex: 0 0 auto; }' +
 '  .hand-editor-diagram:not([src]), .hand-editor-diagram[src=""] { display: none; }' +
-'  .modal-scroll-body { overflow-y: auto; flex: 1 1 auto; min-height: 0; }' +
+'  .modal-scroll-body { overflow-y: auto; overflow-x: hidden; flex: 1 1 auto; min-height: 0; }' +
+'  #handsModal .modal-box { height: 92vh; max-height: 92vh; }' +
+'  .hp-preview { flex: 0 0 auto; display: flex; justify-content: center; margin: 2px 0 8px; gap: 12px; align-items: center; }' +
+'  .hp-preview canvas { height: 20vh; width: auto; max-width: 70%; border: 1px solid var(--border); border-radius: ' + (current.platformRound ? '50%' : '8px') + '; background: #000; }' +
+'  .hp-tabs { flex-wrap: nowrap; flex: 0 0 auto; margin-bottom: 6px; }' +
+'  .hp-tabs .mode-btn { flex: 1 1 auto; min-width: 0; padding: 9px 2px; font-size: 10px; letter-spacing: 0; white-space: nowrap; }' +
+'  .hp-tabs .mode-btn.active { background: #ff9200; color: #fff; }' +
+'  .hp-tabs .mode-btn:disabled { opacity: 0.4; }' +
+'  .hp-pane { display: none; padding-bottom: 6px; }' +
+'  .hp-pane.open { display: block; }' +
+'  .hp-warn { background: rgba(255,146,0,.15); border: 1px solid #ff9200; color: var(--text); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; line-height: 1.4; margin-bottom: 10px; }' +
+'  #hpBody, #hpBody .hp-pane { box-sizing: border-box; max-width: 100%; }' +
+'  #hpBody * { min-width: 0; max-width: 100%; box-sizing: border-box; }' +
+'  #hpBody .slider-step-btn { min-width: 34px; }' +
 '  .modal-footer { flex: 0 0 auto; }' +
 '  .hex-grid { position: relative; width: 260px; height: 255px; margin: 0 auto; }' +
 '  .hex-swatch { position: absolute; width: 26px; height: 30px; margin: -15px 0 0 -13px; clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%); border: 1px solid rgba(0,0,0,0.15); box-sizing: border-box; }' +
@@ -1296,6 +1312,7 @@ configBattery.css(!current.liveMode) +
 '  #slotPickerDiagram.round-diagram #slotDiagramClockTextTop { top: 50%; bottom: auto; transform: translate(-50%, -50%); }' +
 '  #slotPickerDiagram.round-diagram .slot-btn { box-sizing: border-box; height: 20px; min-width: 50px; max-width: 120px; padding: 0 6px; line-height: 18px; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
 '  #slotPickerDiagram.round-diagram .slot-btn.slot-shake { padding: 0 5px; line-height: 16px; }' +
+configPluginStyles.styleCss() +
 '</style></head>' +
 '<body>' +
 
@@ -1360,6 +1377,11 @@ configBattery.modalHtml() +
 '    <input type="hidden" id="slotEditCategory">' +
 '    <label for="slotEditContent" style="margin-top:10px;">Content</label>' +
 '    <select id="slotEditContent" onchange="onSlotEditContentChange()">' + cornerContentOptionsHtml(0) + '</select>' +
+'    <div class="checkbox-row" id="slotEditOddRow" style="margin-top:8px; display:none;">' +
+'      <input type="checkbox" id="slotEditOdd" onchange="renderSlotEditPreview()">' +
+'      <label for="slotEditOdd" style="margin:0;">Show only in odd state</label>' +
+'    </div>' +
+'    <div class="help" id="help-slotEditOdd" style="display:none;"></div>' +
 '    <div class="primitive-strip" id="slotEditPrimitives" style="display:none !important;"></div>' +
 '    <div class="perm-warning" id="slotEditPermWarn" style="display:none;"></div>' +
 '    <div class="perm-warning" id="slotEditExtrasWarn" style="display:none;"></div>' +
@@ -1378,6 +1400,9 @@ configBattery.modalHtml() +
 '        <div class="composer-row" id="composerSelZoneRow" style="display:none;">' +
 '          <label style="margin:0; flex:1 1 100%;" id="composerSelZoneLabel">Zone for selected</label>' +
 '          <select id="composerSelZone" onchange="composerOnSelZoneChange()" style="flex:1 1 100%;"></select>' +
+'        </div>' +
+'        <div class="composer-row" id="composerSelOddRow" style="display:none;">' +
+'          <label style="margin:0; flex:1 1 100%; font-weight:normal;"><input type="checkbox" id="composerSelOdd" onchange="composerOnOddToggle()"> Show only when it needs attention</label>' +
 '        </div>' +
 '        <div class="composer-row" id="composerSelTextRow" style="display:none;">' +
 '          <label style="margin:0; flex:1 1 100%;">Text for selected</label>' +
@@ -1421,25 +1446,12 @@ configBattery.modalHtml() +
 customMarkerModalHtml('hour', 'Edit hour indices', 20) +
 customMarkerModalHtml('sec', 'Edit seconds indices', 10) +
 
-handEditorModalHtml('hour', 'Edit hour hand') +
-handEditorModalHtml('min', 'Edit minute hand') +
-handEditorModalHtml('sec', 'Edit second hand') +
 
 // Hand style / marker style pickers -- a 3x3 grid of image+title
 // buttons (see HAND_PRESETS/MARKER_PRESET_STYLES + MARKER_BITMAP_STYLES
 // below) plus one horizontal "Custom" button, same one-tap-applies-
 // and-closes interaction for both. Tapping outside the popup (the
 // overlay itself, not the box) discards -- nothing is applied.
-'<div class="modal-overlay" id="handStyleModal" onclick="if (event.target === this) closeHandStyleModal();">' +
-'  <div class="modal-box">' +
-'    <div class="modal-title">Hand style</div>' +
-'    <div class="modal-scroll-body">' +
-'      <div class="style-picker-grid" id="handStyleGrid"></div>' +
-'      <button type="button" class="style-picker-custom-btn" onclick="chooseHandStyleCustom()">Custom</button>' +
-'    </div>' +
-'  </div>' +
-'</div>' +
-
 '<div class="modal-overlay" id="markerStyleModal" onclick="if (event.target === this) closeMarkerStyleModal();">' +
 '  <div class="modal-box">' +
 '    <div class="modal-title">Hour/seconds indices style</div>' +
@@ -1451,44 +1463,47 @@ handEditorModalHtml('sec', 'Edit second hand') +
 '  </div>' +
 '</div>' +
 
-// Center circle -- same "commits live, no separate draft/Save state"
-// shape as the numerals modal above, not the hand editor's own
-// draft-then-Save/Cancel one, since there are only 2 fields here and
-// they already commit live via their own oninput/onchange handlers.
-'<div class="modal-overlay" id="centerCircleModal" onclick="if (event.target === this) closeCenterCircleEditor();">' +
+'<div class="modal-overlay" id="handsModal" onclick="if (event.target === this) cancelHandsPopup();">' +
 '  <div class="modal-box">' +
-'    <div class="modal-title">Center circle</div>' +
+'    <div class="modal-title">Hands style</div>' +
+'    <div class="hp-preview"><canvas id="hpPreviewCanvas" width="176" height="' + (current.platformRound ? 176 : 201) + '"></canvas></div>' +
+'    <div class="mode-btn-group hp-tabs" id="hpTabs">' +
+'      <button type="button" class="mode-btn active" data-tab="preset" onclick="hpShow(\'preset\')">PRESET</button>' +
+'      <button type="button" class="mode-btn" data-tab="hour" onclick="hpShow(\'hour\')">HOUR</button>' +
+'      <button type="button" class="mode-btn" data-tab="min" onclick="hpShow(\'min\')">MINUTE</button>' +
+'      <button type="button" class="mode-btn" data-tab="sec" id="hpTab-sec" onclick="hpShow(\'sec\')">SECOND</button>' +
+'      <button type="button" class="mode-btn" data-tab="center" onclick="hpShow(\'center\')">CENTER</button>' +
+'      <button type="button" class="mode-btn" data-tab="shadow" onclick="hpShow(\'shadow\')">SHADOW</button>' +
+'    </div>' +
+'    <div class="modal-scroll-body" id="hpBody">' +
+'      <div class="hp-pane open" id="hpPane-preset">' +
+'        <div class="style-picker-grid" id="handStyleGrid"></div>' +
+'        <button type="button" class="style-picker-custom-btn" onclick="hpShow(\'hour\')">Custom</button>' +
+'      </div>' +
+'      <div class="hp-pane" id="hpPane-hour">' + handEditorBodyHtml('hour') + '</div>' +
+'      <div class="hp-pane" id="hpPane-min">' + handEditorBodyHtml('min') + '</div>' +
+'      <div class="hp-pane" id="hpPane-sec"><div class="hp-warn" id="hpSecWarn" style="display:none;">The second hand is disabled, so it is not drawn on the watch. You can still adjust it here (it is shown in this preview only). Enable "Show second hand" to use it.</div>' + handEditorBodyHtml('sec') + '</div>' +
+'      <div class="hp-pane" id="hpPane-center">' +
+
 
 '    <div class="slider-row">' +
 '      <label for="centerCircleRadius">Radius <span class="val" id="centerCircleRadiusVal">' + esc(current.centerCircleRadius || '3') + 'px</span></label>' +
 '    <div class="slider-with-buttons">' +
 '    <button type="button" class="slider-step-btn" onclick="stepSlider(\'centerCircleRadius\', -1)">&minus;</button>' +
-'      <input type="range" id="centerCircleRadius" min="0" max="30" step="1" value="' + esc(current.centerCircleRadius || '3') + '" oninput="document.getElementById(\'centerCircleRadiusVal\').textContent = this.value + \'px\'; refreshEditButtonLabels();">' +
+'      <input type="range" id="centerCircleRadius" min="0" max="30" step="1" value="' + esc(current.centerCircleRadius || '3') + '" oninput="document.getElementById(\'centerCircleRadiusVal\').textContent = this.value + \'px\'; refreshEditButtonLabels(); updatePreview();">' +
 '    <button type="button" class="slider-step-btn" onclick="stepSlider(\'centerCircleRadius\', 1)">+</button>' +
 '    </div>' +
 '    </div>' +
 '    <div class="help">Set the radius to 0 to hide the center circle.</div>' +
 '    <label for="centerCircleColor">Color</label>' +
-'    <select id="centerCircleColor">' + schemeColorOptionsHtml(current.centerCircleColor) + '</select>' +
+'    <select id="centerCircleColor" onchange="updatePreview()">' + schemeColorOptionsHtml(current.centerCircleColor) + '</select>' +
 '    <label for="centerCircleOutline" style="margin-top:10px;">Outline</label>' +
-'    <select id="centerCircleOutline" onchange="updatePreview()"><option value="off"' + ((current.centerCircleOutline || 'off') === 'off' ? ' selected' : '') + '>No outline</option>' +
-       schemeColorOptionsHtml(current.centerCircleOutline).replace(/>(Main|Accent|Background) color</g, '>$1 color outline<') + '</select>' +
-'    <div class="help">An outline around the center circle, drawn the same way as hand outlines (thicker with the thick outline setting).</div>' +
+'    <select id="centerCircleOutline" onchange="updatePreview()">' + outlineOptionsHtml(current.centerCircleOutline || 'off', 'Off') + '</select>' +
+'    <div class="help">An outline around the center circle, the same choices as the hand outlines (thin or thick).</div>' +
 
-'    <button type="button" class="modal-cancel-btn" onclick="closeCenterCircleEditor()" style="margin-top:14px;">Close</button>' +
-'  </div>' +
-'</div>' +
+'      </div>' +
+'      <div class="hp-pane" id="hpPane-shadow">' +
 
-// Shadow style/angle apply to every hand's shadow at once (preset or
-// custom, see their own help text below) -- not hand-specific the way
-// the per-hand editors above are, so this is its own standalone modal
-// rather than another field inside openHandEditor()'s. Same "changes
-// apply live via onchange, no separate save step" behavior these two
-// fields already had inline before moving in here -- just decluttering
-// the main page, not changing how they work.
-'<div class="modal-overlay" id="shadowStyleModal" onclick="if (event.target === this) closeShadowStyleEditor();">' +
-'  <div class="modal-box">' +
-'    <div class="modal-title">Shadow style</div>' +
 
 '    <label>Shadow style</label>' +
       modeButtonGroupHtml('shadowTranslucentGroup', 'shadowTranslucent', [
@@ -1506,8 +1521,16 @@ handEditorModalHtml('sec', 'Edit second hand') +
 '      </div>' +
 '    </div>' +
 '    <div class="help">Sets the direction of the shadow for all analog hands.</div>' +
+'    <label style="margin-top:14px;">Hour hand shadow</label>' + handShadowBodyHtml('hour') +
+'    <label style="margin-top:14px;">Minute hand shadow</label>' + handShadowBodyHtml('min') +
+'    <label style="margin-top:14px;">Second hand shadow</label>' + handShadowBodyHtml('sec') +
 
-'    <button type="button" class="modal-cancel-btn" onclick="closeShadowStyleEditor()" style="margin-top:14px;">Close</button>' +
+'      </div>' +
+'    </div>' +
+'    <div class="modal-footer">' +
+'      <button type="button" class="modal-confirm-btn" onclick="saveHandsPopup()">Save</button>' +
+'      <button type="button" class="modal-cancel-btn" onclick="cancelHandsPopup()">Cancel</button>' +
+'    </div>' +
 '  </div>' +
 '</div>' +
 
@@ -1650,6 +1673,7 @@ configPresetSchedule.modalHtml +
 '    <img class="example-style-modal-img" id="exampleStyleModalImg" src="" alt="">' +
 '    <div class="example-style-modal-title" id="exampleStyleModalTitle"></div>' +
 '    <div class="help" id="exampleStyleModalDesc" style="text-align:center;"></div>' +
+configPluginStyles.warningBoxHtml() +
 '    <button type="button" class="modal-confirm-btn" id="exampleStyleModalApplyBtn" onclick="confirmExampleStyleApply()">Apply this style</button>' +
 '    <button type="button" class="modal-cancel-btn" onclick="closeExampleStyleModal()">Cancel</button>' +
 '  </div>' +
@@ -1704,21 +1728,8 @@ configPresetSchedule.modalHtml +
 
 '    <div id="bigAnalogSettings" class="subsection" style="' + (isAnalog ? '' : 'display:none;') + '">' +
 
-      subsectionLegendHtml('hands', 'Hands style') +
-'      <div class="subsection-body" id="subsec-hands" style="display:none;">' +
-'      <div class="field-label-row"><label>Hand style</label><button type="button" class="help-btn" onclick="toggleHelp(\'help-handStyle\')">?</button></div>' +
-'      <button type="button" class="marker-edit-btn" id="handStyleTriggerBtn" style="margin-top:8px;" onclick="openHandStyleModal()">Hand style: <span id="handStyleTriggerLabel"></span> &rsaquo;</button>' +
-'      <div class="help" id="help-handStyle" style="display:none;">Choose the shape of the analog hands. Custom lets you edit each hand.</div>' +
-
-'      <div id="customHandSection">' +
-'        <button type="button" class="marker-edit-btn" onclick="openHandEditor(\'hour\')">Edit hour hand: <span id="handHourStatusLabel"></span> &rsaquo;</button>' +
-'        <button type="button" class="marker-edit-btn" onclick="openHandEditor(\'min\')">Edit minute hand: <span id="handMinStatusLabel"></span> &rsaquo;</button>' +
-'        <button type="button" class="marker-edit-btn" id="editSecHandBtn" ' + (secondsChecked ? '' : 'disabled') + ' onclick="openHandEditor(\'sec\')">Edit second hand: <span id="handSecStatusLabel"></span> &rsaquo;</button>' +
-'        <button type="button" class="marker-edit-btn" onclick="openCenterCircleEditor()">Edit center circle: <span id="centerCircleStatusLabel"></span> &rsaquo;</button>' +
-          handHiddenInputsHtml(current) +
-'      </div>' +
-'      <button type="button" class="marker-edit-btn" id="shadowStyleTriggerBtn" onclick="openShadowStyleEditor()">Edit shadow style: <span id="shadowStyleStatusLabel"></span> &rsaquo;</button>' +
-'      </div>' +
+      subsectionLegendHtml('hands', 'Hands style', '', 'openHandsPopup()') +
+'      <div id="customHandSection" style="display:none;">' + handHiddenInputsHtml(current) + '</div>' +
 
       subsectionLegendHtml('indices', 'Indices style') +
 '      <div class="subsection-body" id="subsec-indices" style="display:none;">' +
@@ -1910,11 +1921,11 @@ configPresetSchedule.modalHtml +
 '    </div>' +
 
 '    <div class="checkbox-row subsection" id="drawFeaturesBeneathHandsRow">' +
-'      <input type="checkbox" id="drawFeaturesBeneathHands" ' + (current.drawFeaturesBeneathHands ? 'checked' : '') + ' onchange="updatePreview()">' +
+'      <input type="checkbox" id="drawFeaturesBeneathHands" ' + (current.drawFeaturesBeneathHands ? 'checked' : '') + (isAnalog ? '' : ' disabled') + ' onchange="updatePreview()">' +
 '      <label for="drawFeaturesBeneathHands" style="margin:0;">Draw features beneath hands</label>' +
 '      <button type="button" class="help-btn" onclick="toggleHelp(\'help-drawFeaturesBeneathHands\')">?</button>' +
 '    </div>' +
-'    <div class="help" id="help-drawFeaturesBeneathHands" style="display:none;">In Analog mode, draws feature text underneath the hands instead of on top.</div>' +
+'    <div class="help" id="help-drawFeaturesBeneathHands" style="display:none;">Only for the Big Analog layout: draws feature text underneath the hands instead of on top.</div>' +
 '    <div class="field-label-row" style="margin-top:12px;"><button type="button" class="secondary-btn" id="loadPrefFeaturesBtn" onclick="loadPreferredFeatures()">Load user preferences</button><button type="button" class="help-btn" onclick="toggleHelp(\'help-loadPrefFeatures\')">?</button></div>' +
 '    <div class="help" id="help-loadPrefFeatures" style="display:none;">Fills Upper-middle line 2, Bottom-middle line 1 and the first line on the left and on the right with the readings you chose in the Pebble app (Settings &rarr; Plugins &rarr; Complications), in that order. They replace what those four slots show now; the change is only kept when you save.</div>' +
 '    <div class="help" id="prefFeaturesStatus" style="display:none;"></div>' +
@@ -2462,6 +2473,9 @@ configPresetSchedule.modalHtml +
 '  img.src = src || "";' +
 '  document.getElementById("exampleStyleModalTitle").textContent = entry.title || ("Example " + n);' +
 '  document.getElementById("exampleStyleModalDesc").textContent = entry.description || "";' +
+'  s_exampleStyleModalEntry = entry;' +
+'  psRenderWarning(entry);' +
+'  if (entry.preset && psRequiredUuids(entry.preset).length) psRefreshPlugins().then(function () { psRenderWarning(entry); });' +
 '  document.getElementById("exampleStyleModal").className = "modal-overlay open";' +
 '}' +
 'function closeExampleStyleModal() {' +
@@ -3208,6 +3222,9 @@ require('./config/config-preview') +
 '  var isBigDigital = styleVal === "bigDigital";' +
 '  document.getElementById("digitalOnlySettings").style.display = !isAnalog ? "block" : "none";' +
 '  document.getElementById("bigAnalogSettings").style.display = isAnalog ? "block" : "none";' +
+'  var dfb = document.getElementById("drawFeaturesBeneathHands"), dfbRow = document.getElementById("drawFeaturesBeneathHandsRow");' +
+'  if (dfb) dfb.disabled = !isAnalog;' +
+'  if (dfbRow) { dfbRow.style.opacity = isAnalog ? "" : "0.45"; dfbRow.title = isAnalog ? "" : "Only used by the Big Analog layout"; }' +
 '  if (typeof updateShakeAnimUi === "function") updateShakeAnimUi();' +
 '  document.getElementById("bigDigitalTransparentRow").style.display = isBigDigital ? "" : "none";' +
 // Keep one remembered font for Big Digital and another for the normal
@@ -3412,6 +3429,8 @@ require('./config/config-preview') +
 'var PRIMITIVE_LABEL_BY_ID = {};' +
 'PRIMITIVE_PALETTE.forEach(function (g) { g.items.forEach(function (it) { PRIMITIVE_LABEL_BY_ID[it.id] = it.label; }); });' +
 'PRIMITIVE_LABEL_BY_ID[' + primitiveIds.PRIM_LABEL_HIGH_PREFIX + '] = "\\"H\\" label"; PRIMITIVE_LABEL_BY_ID[' + primitiveIds.PRIM_LABEL_LOW_PREFIX + '] = "\\"L\\" label";' +
+'var PRIMITIVE_ODD_PAIRS = ' + JSON.stringify(primitiveDecomposeModule.PRIMITIVE_ODD_PAIRS || {}) + ';' +
+'var PRIMITIVE_ODD_REV = {}; Object.keys(PRIMITIVE_ODD_PAIRS).forEach(function (b) { PRIMITIVE_ODD_REV[PRIMITIVE_ODD_PAIRS[b]] = Number(b); });' +
 'var PRIMITIVE_TRANSPORT_SEQUENCES = ' + JSON.stringify(primitiveTransportSequences) + ';' +
 'var PRIMITIVE_TRANSPORT_AUX = ' + JSON.stringify(primitiveTransportAux) + ';' +
 'var TIMEZONE_ZONES = ' + JSON.stringify(primitiveTimezoneZones) + ';' +
@@ -3428,6 +3447,7 @@ require('./config/config-preview') +
 '\n' + configBattery.script(require('./platform'), primitiveTransportSequences) + '\n' +
 pluginSlotRemap.remapPresetPluginSlots.toString().replace(/<\//g, '<\\/') + ';' +
 configPlugins.pluginScript(current, require('./platform').suffix) +
+configPluginStyles.script() +
 'var COMPOSER_MAX = 10;' + // must match PRIMITIVE_FEATURE_MAX (primitives/primitive_storage.h)
 '\n' + composerClientSource + '\n' +
 // Phase 10: PRIMITIVE_DECOMPOSITIONS now has a precomputed entry for every
@@ -3492,10 +3512,17 @@ configPlugins.pluginScript(current, require('./platform').suffix) +
 'function categoryItemOptionsHtml(categoryId, selectedContentId) {' +
 '  if (categoryId === "plugins") return pluginItemOptionsHtml(selectedContentId);' +
 '  var items = findCategory(categoryId).items;' +
-'  var html = "";' +
+'  var html = "", group = null;' +
 '  for (var i = 0; i < items.length; i++) {' +
+'    if (items[i].oddOf) continue;' +
+'    if (items[i].group !== group) {' +
+'      if (group !== null) html += "</optgroup>";' +
+'      group = items[i].group;' +
+'      if (group) html += "<optgroup label=\\"" + group + "\\">";' +
+'    }' +
 '    html += "<option value=\\"" + items[i].id + "\\"" + (String(selectedContentId) === String(items[i].id) ? " selected" : "") + ">" + items[i].label + "</option>";' +
 '  }' +
+'  if (group) html += "</optgroup>";' +
 '  return html;' +
 '}' +
 'var SLOT_DEFS = {' +
@@ -3627,7 +3654,8 @@ configPlugins.pluginScript(current, require('./platform').suffix) +
 'function roundLayoutRows(rmode) {' +
 '  var r = {}, k;' +
 '  if (rmode === "analog") {' +
-'    r.cornerTL = [1, 52]; r.cornerTR = [2, 52]; r.cornerBL = [1, 184]; r.cornerBR = [2, 184];' +
+'    r.upperMiddleLine1 = [0, 30]; r.upperMiddleLine2 = [0, 48]; r.bottomMiddleLine1 = [0, 194]; r.bottomMiddleLine2 = [0, 212];' +
+'    r.middleLeftLine1 = [1, 106]; r.middleLeftLine2 = [1, 130]; r.middleRightLine1 = [2, 106]; r.middleRightLine2 = [2, 130];' +
 '    return r;' +
 '  }' +
 '  if (rmode === "grid") {' +
@@ -3807,7 +3835,16 @@ configPlugins.pluginScript(current, require('./platform').suffix) +
 '  setSlotEditorColorButtons(value);' +
 '  renderSlotEditPreview();' +
 '}' +
+'var ODD_TO_BASE = {}, BASE_TO_ODD = {};' +
+'(function () { CORNER_CATEGORIES.forEach(function (c) { c.items.forEach(function (it) { if (it.oddOf) { ODD_TO_BASE[String(it.id)] = String(it.oddOf); BASE_TO_ODD[String(it.oddOf)] = String(it.id); } }); }); })();' +
+'function slotEditOddUpdate() {' +
+'  var v = document.getElementById("slotEditContent").value;' +
+'  var has = !!BASE_TO_ODD[v];' +
+'  document.getElementById("slotEditOddRow").style.display = has ? "flex" : "none";' +
+'  if (!has) document.getElementById("slotEditOdd").checked = false;' +
+'}' +
 'function onSlotEditContentChange() {' +
+'  slotEditOddUpdate();' +
 '  pluginResolveContentSelect(document.getElementById("slotEditContent"));' +
 '  var contentVal = document.getElementById("slotEditContent").value;' +
 '  setSlotEditorColorGroupVisibility(contentVal);' +
@@ -3879,6 +3916,8 @@ configPlugins.pluginScript(current, require('./platform').suffix) +
 '  CURRENT_SLOT_KEY = slotKey;' +
 '  document.getElementById("slotEditTitle").textContent = slotLabel(slotKey, def);' +
 '  var contentVal = document.getElementById(def.contentId).value;' +
+'  var oddOn = !!ODD_TO_BASE[contentVal];' +
+'  if (oddOn) contentVal = ODD_TO_BASE[contentVal];' +
 '  var colorVal = document.getElementById(def.colorId).value;' +
 '  var categoryId = categoryForContentId(contentVal);' +
 // OFF slots (content 0) have no category of their own any more: preselect the
@@ -3898,6 +3937,8 @@ configPlugins.pluginScript(current, require('./platform').suffix) +
 '  renderSlotEditPrimitiveStrip(contentVal);' +
 '  setSlotEditorColorButtons(colorVal);' +
 '  composerOpen(def);' +
+'  slotEditOddUpdate();' +
+'  document.getElementById("slotEditOdd").checked = oddOn && !!BASE_TO_ODD[contentVal];' +
 '  document.getElementById("slotEditModal").className = "modal-overlay open";' +
 '  renderSlotEditPreview();' + // the canvas only has a width once the popup is visible
 '}' +
@@ -3911,7 +3952,9 @@ configPlugins.pluginScript(current, require('./platform').suffix) +
 '  var editMode = slotEditMode();' +
 // OFF commits the "None" content and no custom sequence; the other modes keep
 // committing exactly what they did before (PREDEFINED clears the sequence).
-'  document.getElementById(def.contentId).value = editMode === "off" ? "0" : document.getElementById("slotEditContent").value;' +
+'  var saveContent = document.getElementById("slotEditContent").value;' +
+'  if (BASE_TO_ODD[saveContent] && document.getElementById("slotEditOdd").checked) saveContent = BASE_TO_ODD[saveContent];' +
+'  document.getElementById(def.contentId).value = editMode === "off" ? "0" : saveContent;' +
 '  document.getElementById(def.colorId).value = String(SLOT_EDITOR_DRAFT_COLOR);' +
 '  if (def.customPrimsId) {' +
 '    var committed = composerCommitValue();' +
@@ -4346,18 +4389,6 @@ configPlugins.pluginScript(current, require('./platform').suffix) +
 '  updateCustomMarkerValLabels(kind);' +
 '  updateCustomMarkerRowVisibility(kind);' +
 '}' +
-'function openCenterCircleEditor() {' +
-'  document.getElementById("centerCircleModal").className = "modal-overlay open";' +
-'}' +
-'function closeCenterCircleEditor() {' +
-'  document.getElementById("centerCircleModal").className = "modal-overlay";' +
-'}' +
-'function openShadowStyleEditor() {' +
-'  document.getElementById("shadowStyleModal").className = "modal-overlay open";' +
-'}' +
-'function closeShadowStyleEditor() {' +
-'  document.getElementById("shadowStyleModal").className = "modal-overlay";' +
-'}' +
 
 // ---- custom hour/minute/second hand popups ----------------------------
 'var HE_FIELDS = ["Style", "Width", "Length", "BackOffset", "MiddleOffset", "SecondaryWidth", "Color", "OutlineEnabled", "OutlineColor", "Translucent", "ShadowEnabled", "ShadowDistance", "Hollow", "HollowThickness"];' +
@@ -4444,12 +4475,6 @@ configPlugins.pluginScript(current, require('./platform').suffix) +
 '  }' +
 '  grid.innerHTML = html;' +
 '}' +
-'function openHandStyleModal() {' +
-'  document.getElementById("handStyleModal").className = "modal-overlay open";' +
-'}' +
-'function closeHandStyleModal() {' +
-'  document.getElementById("handStyleModal").className = "modal-overlay";' +
-'}' +
 'function chooseHandStyle(n) {' +
 '  var entry = HAND_PRESETS[String(n)];' +
 '  if (!entry) return;' +
@@ -4457,33 +4482,11 @@ configPlugins.pluginScript(current, require('./platform').suffix) +
 '  applyHandPresetToKind("min", entry.min);' +
 '  applyHandPresetToKind("sec", entry.sec);' +
 '  applyHandPresetExtras(entry);' +
-'  closeHandStyleModal();' +
+'  hpLoadAll();' +
 '  updateHandStyleButtonLabel();' +
 '  refreshEditButtonLabels();' +
 '  updatePreview();' +
 '}' +
-// "Custom" -- same meaning the old dropdown\'s "Custom" option had:
-// leaves the hand fields exactly as they are (the 3 "Edit ... hand"
-// buttons are always available below regardless), just closes the
-// popup without applying any preset. Center circle/shadow are left
-// alone too, for the same reason.
-'function chooseHandStyleCustom() {' +
-'  closeHandStyleModal();' +
-'  updateHandStyleButtonLabel();' +
-'}' +
-// Whether the trigger button reads a preset\'s own name or "Custom" is
-// entirely DERIVED from the 3 hands\' current field values, not a
-// separate remembered flag -- so it stays correct regardless of HOW
-// those values got there (a preset button, a manual "Edit ... hand"
-// change, an imported style JSON) without needing every one of those
-// call sites to separately remember to update/clear some "current
-// preset" state by hand. Deliberately checks only the fields a given
-// preset actually specifies (Style/Width/Length/BackOffset/
-// MiddleOffset/SecondaryWidth/Color -- see HAND_PRESETS\' own entries)
-// rather than every HE_FIELDS entry: those are the fields that define
-// the STYLE itself, whereas Translucent/Outline/Shadow/Hollow are
-// independent finish options layered on top of it, not part of
-// telling one named style apart from another.
 'function handKindMatchesPresetFields(kind, presetFields) {' +
 '  var hp = heHiddenPrefix(kind);' +
 '  for (var f in presetFields) {' +
@@ -4658,7 +4661,9 @@ configPlugins.pluginScript(current, require('./platform').suffix) +
 'var IS_ROUND = ' + (current.platformRound ? 'true' : 'false') + ';\n' +
 'var SCREEN_W = ' + (current.platformRound ? 260 : 200) + ', SCREEN_H = ' + (current.platformRound ? 260 : 228) + ';\n' +
 'var SCREEN_BW = false;\n' +
-'var PRESET_SCOPE_IDS = ["section-style", "section-colors", "section-corners", "section-animation", "centerCircleModal", "shadowStyleModal"];' +
+'var PRESET_SCOPE_IDS = ["section-style", "section-colors", "section-corners", "section-animation"];' +
+// Style controls that live in popups outside those sections (so the scan above never sees them).
+'var PRESET_EXTRA_IDS = ["centerCircleRadius", "centerCircleColor", "centerCircleOutline", "shadowTranslucent", "shadowAngle"];' +
 'function collectStyleCornersJson() {' +
 '  var obj = {};' +
 '  PRESET_SCOPE_IDS.forEach(function (containerId) {' +
@@ -4672,6 +4677,10 @@ configPlugins.pluginScript(current, require('./platform').suffix) +
 '      }' +
 '      obj[el.id] = (el.type === "checkbox") ? el.checked : el.value;' +
 '    });' +
+'  });' +
+'  PRESET_EXTRA_IDS.forEach(function (id) {' +
+'    var el = document.getElementById(id);' +
+'    if (el) obj[id] = (el.type === "checkbox") ? el.checked : el.value;' +
 '  });' +
 // Plugin features point at one of 12 shared plugin slots (content id 200 + slot, or the
 // "Plugin data" element's aux), and what a slot MEANS (which plugin data source) lives in
@@ -4974,8 +4983,7 @@ configPresetSchedule.clientJs(current.scheduleKnownIds) +
 '}' +
 'function onShowSecondsChange() {' +
 '  var box = document.getElementById("showSeconds");' +
-'  var btn = document.getElementById("editSecHandBtn");' +
-'  if (btn) btn.disabled = !(box.checked && !box.disabled);' +
+'  hpUpdateTabs();' +
 '  updatePreview();' +
 '}' +
 'function onSkyModeChange() {' +
@@ -5173,45 +5181,113 @@ configPresetSchedule.clientJs(current.scheduleKnownIds) +
 '  updateHandValLabels(kind);' +
 '  updatePreview();' +
 '}' +
-// Pre-fills the popup from the currently-saved handHour*/handMin*/
-// handSec* hidden inputs -- nothing is written back until
-// saveHandEditor() runs.
-'function openHandEditor(kind) {' +
-'  s_openHandEditorKind = kind;' +
+// ---- Hands style popup (PRESET / HOUR / MINUTE / SECOND / CENTER / SHADOW) ----
+// Every change is live: the popup's own hand fields are copied into the real (hidden) settings on each preview refresh.
+// Cancel puts back every setting the popup can touch, as they were when it was opened.
+'var HP_EXTRA_IDS = ["centerCircleRadius", "centerCircleColor", "centerCircleOutline", "shadowTranslucent", "shadowAngle"];' +
+'var hpOpen = false, hpSnap = null, hpTab = "preset", previewForceSeconds = false;' +
+'function hpAllIds() {' +
+'  var ids = [];' +
+'  ["hour", "min", "sec"].forEach(function (k) { HE_FIELDS.forEach(function (f) { ids.push(heHiddenPrefix(k) + f); }); });' +
+'  return ids.concat(HP_EXTRA_IDS);' +
+'}' +
+'function hpTakeSnapshot() {' +
+'  var o = {};' +
+'  hpAllIds().forEach(function (id) { var el = document.getElementById(id); if (el) o[id] = el.value; });' +
+'  return o;' +
+'}' +
+// hidden settings -> the popup's fields of one hand
+'function hpLoadKind(kind) {' +
 '  var hp = heHiddenPrefix(kind), p = hePopupPrefix(kind);' +
 '  HE_FIELDS.forEach(function (f) {' +
-'    var hidden = document.getElementById(hp + f);' +
-'    var popupEl = document.getElementById(p + f);' +
+'    var hidden = document.getElementById(hp + f), popupEl = document.getElementById(p + f);' +
 '    if (!hidden || !popupEl) return;' +
+// The popup has ONE Outline dropdown (Off / Main / Accent / Background); the stored settings stay enabled flag + colour.
+'    if (f === "OutlineColor") { var oe = document.getElementById(hp + "OutlineEnabled"); popupEl.value = (oe && oe.value === "thick") ? "t" + hidden.value : ((oe && oe.value === "true") ? hidden.value : "off"); return; }' +
 '    if (HE_CHECKBOX_FIELDS.indexOf(f) !== -1) { popupEl.checked = hidden.value === "true"; } else { popupEl.value = hidden.value; }' +
 '  });' +
 '  updateHandValLabels(kind);' +
 '  updateHandFieldVisibility(kind);' +
 '  updateHandHollowVisibility(kind);' +
-'  document.getElementById("handEditorModal-" + kind).className = "modal-overlay open";' +
 '}' +
-'function closeHandEditor(kind) {' +
-'  s_openHandEditorKind = null;' +
-'  document.getElementById("handEditorModal-" + kind).className = "modal-overlay";' +
+'function hpLoadAll() {' +
+'  if (!hpOpen) return;' +
+'  ["hour", "min", "sec"].forEach(hpLoadKind);' +
+'}' +
+// the popup's fields -> the real settings (called before every preview draw while the popup is open)
+'function hpSyncToHidden() {' +
+'  ["hour", "min", "sec"].forEach(function (kind) {' +
+'    var hp = heHiddenPrefix(kind), p = hePopupPrefix(kind);' +
+'    HE_FIELDS.forEach(function (f) {' +
+'      var hidden = document.getElementById(hp + f), popupEl = document.getElementById(p + f);' +
+'      if (!hidden) return;' +
+'      if (f === "OutlineEnabled") { var oc = document.getElementById(p + "OutlineColor"); if (oc) hidden.value = oc.value === "off" ? "false" : (oc.value.charAt(0) === "t" ? "thick" : "true"); return; }' +
+'      if (!popupEl) return;' +
+'      if (f === "OutlineColor") { if (popupEl.value !== "off") hidden.value = popupEl.value.replace("t", ""); return; }' +
+'      hidden.value = (HE_CHECKBOX_FIELDS.indexOf(f) !== -1) ? String(popupEl.checked) : popupEl.value;' +
+'    });' +
+'  });' +
+'}' +
+'function hpBeforePreview() { if (hpOpen) { hpSyncToHidden(); updateHandStyleButtonLabel(); refreshEditButtonLabels(); } }' +
+'function hpDrawPreview(colors) {' +
+'  if (!hpOpen) return;' +
+'  var cv = document.getElementById("hpPreviewCanvas");' +
+'  if (cv) { previewForceSeconds = (hpTab === "sec"); renderPreviewInto(cv, colors); previewForceSeconds = false; }' +
+'}' +
+'function hpShow(tab) {' +
+'  hpTab = tab;' +
+'  var btns = document.getElementById("hpTabs").getElementsByClassName("mode-btn");' +
+'  for (var i = 0; i < btns.length; i++) btns[i].className = "mode-btn" + (btns[i].getAttribute("data-tab") === tab ? " active" : "");' +
+'  ["preset", "hour", "min", "sec", "center", "shadow"].forEach(function (t) {' +
+'    var pane = document.getElementById("hpPane-" + t);' +
+'    if (pane) pane.className = "hp-pane" + (t === tab ? " open" : "");' +
+'  });' +
+'  document.getElementById("hpBody").scrollTop = 0;' +
+'  if (hpOpen) updatePreview();' +
+'}' +
+'function hpUpdateTabs() {' +
+'  var box = document.getElementById("showSeconds");' +
+'  var secTab = document.getElementById("hpTab-sec");' +
+'  if (secTab) secTab.disabled = false;' +
+'  var warn = document.getElementById("hpSecWarn");' +
+'  if (warn) warn.style.display = (!!box && !(box.checked && !box.disabled)) ? "block" : "none";' +
+'}' +
+'function openHandsPopup() {' +
+'  hpSnap = hpTakeSnapshot();' +
+'  hpOpen = true;' +
+'  hpLoadAll();' +
+'  hpUpdateTabs();' +
+'  renderHandStyleGrid();' +
+'  document.getElementById("handsModal").className = "modal-overlay open";' +
+'  hpShow("preset");' +
 '  updatePreview();' +
 '}' +
-'function saveHandEditor(kind) {' +
-'  s_openHandEditorKind = null;' +
-'  var hp = heHiddenPrefix(kind), p = hePopupPrefix(kind);' +
-'  HE_FIELDS.forEach(function (f) {' +
-'    var hidden = document.getElementById(hp + f);' +
-'    var popupEl = document.getElementById(p + f);' +
-'    if (!hidden || !popupEl) return;' +
-'    hidden.value = (HE_CHECKBOX_FIELDS.indexOf(f) !== -1) ? String(popupEl.checked) : popupEl.value;' +
-'  });' +
-'  closeHandEditor(kind);' +
+'function closeHandsPopup() {' +
+'  hpOpen = false;' +
+'  document.getElementById("handsModal").className = "modal-overlay";' +
+'}' +
+'function saveHandsPopup() {' +
+'  hpSyncToHidden();' +
+'  closeHandsPopup();' +
 '  updateHandStyleButtonLabel();' +
 '  refreshEditButtonLabels();' +
 '  updatePreview();' +
 '}' +
-// Copies the OTHER hand's last-saved settings into this popup's draft
-// controls (not committed until OK) -- direction is fixed per hand, see
-// HAND_COPY_SOURCE: hour<-minute, minute<-hour, second<-minute.
+'function cancelHandsPopup() {' +
+'  if (hpSnap) {' +
+'    Object.keys(hpSnap).forEach(function (id) { var el = document.getElementById(id); if (el) el.value = hpSnap[id]; });' +
+'    var rv = document.getElementById("centerCircleRadiusVal");' +
+'    if (rv) rv.textContent = document.getElementById("centerCircleRadius").value + "px";' +
+'    var av = document.getElementById("shadowAngleVal");' +
+'    if (av) av.innerHTML = document.getElementById("shadowAngle").value + "&deg;";' +
+'    refreshModeButtonGroup("shadowTranslucentGroup", "shadowTranslucent");' +
+'  }' +
+'  hpSnap = null;' +
+'  closeHandsPopup();' +
+'  updateHandStyleButtonLabel();' +
+'  refreshEditButtonLabels();' +
+'  updatePreview();' +
+'}' +
 'function copyHandConfig(kind) {' +
 '  var srcHp = heHiddenPrefix(HAND_COPY_SOURCE[kind]);' +
 '  var p = hePopupPrefix(kind);' +
@@ -5219,12 +5295,20 @@ configPresetSchedule.clientJs(current.scheduleKnownIds) +
 '    var src = document.getElementById(srcHp + f);' +
 '    var dst = document.getElementById(p + f);' +
 '    if (!src || !dst) return;' +
+'    if (f === "OutlineColor") { var so = document.getElementById(srcHp + "OutlineEnabled"); dst.value = (so && so.value === "thick") ? "t" + src.value : ((so && so.value === "true") ? src.value : "off"); return; }' +
 '    if (HE_CHECKBOX_FIELDS.indexOf(f) !== -1) { dst.checked = src.value === "true"; } else { dst.value = src.value; }' +
 '  });' +
 '  updateHandValLabels(kind);' +
 '  updateHandFieldVisibility(kind);' +
 '  updateHandHollowVisibility(kind);' +
+'  updatePreview();' +
 '}' +
+// Pre-fills the popup from the currently-saved handHour*/handMin*/
+// handSec* hidden inputs -- nothing is written back until
+// saveHandEditor() runs.
+// Copies the OTHER hand's last-saved settings into this popup's draft
+// controls (not committed until OK) -- direction is fixed per hand, see
+// HAND_COPY_SOURCE: hour<-minute, minute<-hour, second<-minute.
 
 'function onCornerFontChange() {' +
 '  renderSlotPicker();' +
@@ -6090,7 +6174,7 @@ require('./config/config-runtime') +
 '  var count = 0;' +
 '  var styleNow = document.getElementById("bottomStyleValue").value;' +
 '  var cornerIds = ["cornerTL", "cornerTR", "cornerBL", "cornerBR"];' +
-'  if (IS_ROUND && styleNow === "grid") cornerIds = [];' +
+'  if (IS_ROUND && (styleNow === "grid" || isAnalogNow)) cornerIds = [];' +
 '  else if (IS_ROUND && styleNow === "bigDigital") cornerIds = ["cornerTL", "cornerBL"];' +
 '  else if (IS_ROUND && !isAnalogNow) cornerIds = cornerIds.filter(function (id) { return (id.charAt(id.length - 1) === "L") ? avail.cornerLeftOk : avail.cornerRightOk; });' +
 '  if (!avail.cornersGrayed) {' +

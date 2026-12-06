@@ -76,7 +76,7 @@ function pluginScript(current, platformSuffix) {
   var slots = [];
   for (var i = 0; i < 12; i++) slots.push(typeof (current.pluginSlots || [])[i] === 'string' ? current.pluginSlots[i] : '');
   return '' +
-'var PLUGIN_INFO = ' + JSON.stringify({ status: cat.status, message: cat.message || '', sources: cat.sources || [], extras: cat.extras || {} }) + ';\n' +
+'var PLUGIN_INFO = ' + JSON.stringify({ status: cat.status, message: cat.message || '', sources: cat.sources || [], extras: cat.extras || {}, installed: cat.installed || [] }) + ';\n' +
 'var PLUGIN_SLOTS = ' + JSON.stringify(slots) + ';\n' +
 'var PLUGIN_CONTENT_FIRST = 200, PLUGIN_SLOT_COUNT = 12;\n' +
 'var PLUGIN_CAN_SCROLL = ' + (platformSuffix === '_BW' ? 'false' : 'true') + ';\n' +

@@ -1,7 +1,8 @@
 // Air quality, aurora (Kp) and ISS orbit come from the optional "Modern extras" plugin (weather/air_quality and
 // weather/space); the watchface itself no longer contacts those services. cb(null, value) or cb(err).
 var pd = require('./plugin-data');
-var TIMEOUT_MS = 8000;
+// A plugin may need to start up and call a web service first, so give it time (a slow reply beats a gap).
+var TIMEOUT_MS = 25000;
 
 function fetchAirQuality(cb) {
   pd.readOnce({ category: 'weather', item: 'air_quality', properties: ['aqi_us', 'aqi_eu'] }, TIMEOUT_MS, null, function (err, res) {

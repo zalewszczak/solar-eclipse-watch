@@ -1,16 +1,7 @@
-// ---- hand domain: hidden inputs and the per-hand editor popup ----------
-//
-// Moved out of config-page.js (configuration architecture extraction,
-// JS8 fifth slice).
-
+// Hand settings and per-hand editor
 var esc = require('./config-template').esc;
 var schemeColorOptionsHtml = require('./config-colors').schemeColorOptionsHtml;
-
-// The 14 fields per hand (hour/min/sec -- 42 total) that get sent to the
-// watch, kept as hidden inputs edited via the 3 popups below, same
-// pattern as customMarkerHiddenInputsHtml() (config-markers.js).
-// Defaults approximate the "Pointy" procedural style so hands are
-// visible immediately, rather than defaulting to width/length 0.
+var platform = require('../platform');
 
 function handHiddenInputsHtml(current) {
   var d = {
@@ -38,23 +29,30 @@ function handHiddenInputsHtml(current) {
   return html;
 }
 
-// The hour/minute/second custom-hand popup -- kind is 'hour', 'min', or
-// 'sec'. Same "draft in the popup, commit on OK" pattern as
-// customMarkerModalHtml().
-// Copy-preset direction is fixed per hand (not "the other one" generically,
-// per how this was asked for): hour offers to copy minute's settings,
-// minute offers hour's, second offers minute's.
+// One dropdown for an outline: Off, then the three scheme colours as a thin outline, then as a thick one
+// (values "off", "0".."2", "t0".."t2"). The thickness belongs to the hand itself, not to the complications.
+function outlineOptionsHtml(selected, offLabel) {
+  var sel = selected === undefined || selected === null || selected === '' ? 'off' : String(selected);
+  var out = '<option value="off"' + (sel === 'off' ? ' selected' : '') + '>' + (offLabel || 'Off') + '</option>';
+  [['0', 'Main color'], ['1', 'Accent color'], ['2', 'Background color']].forEach(function (c) {
+    if (c[0] === '1' && platform.bw) return;
+    out += '<option value="' + c[0] + '"' + (sel === c[0] ? ' selected' : '') + '>' + c[1] + '</option>';
+  });
+  [['0', 'Main color'], ['1', 'Accent color'], ['2', 'Background color']].forEach(function (c) {
+    if (c[0] === '1' && platform.bw) return;
+    out += '<option value="t' + c[0] + '"' + (sel === 't' + c[0] ? ' selected' : '') + '>Thick ' + c[1].toLowerCase() + '</option>';
+  });
+  return out;
+}
+
 var HAND_COPY_SOURCE = { hour: 'min', min: 'hour', sec: 'min' };
 var HAND_COPY_SOURCE_LABEL = { hour: 'minute', min: 'hour', sec: 'minute' };
 
-function handEditorModalHtml(kind, title) {
-  var p = 'he' + kind.charAt(0).toUpperCase() + kind.slice(1); // heHour / heMin / heSec
+// The fields of one hand (diagram + sliders), shown in the matching tab of the Hands style popup.
+function handEditorBodyHtml(kind) {
+  var p = 'he' + kind.charAt(0).toUpperCase() + kind.slice(1);
   return (
-'<div class="modal-overlay" id="handEditorModal-' + kind + '" onclick="if (event.target === this) closeHandEditor(\'' + kind + '\');">' +
-'  <div class="modal-box">' +
-'    <div class="modal-title">' + esc(title) + '</div>' +
 '    <img class="hand-editor-diagram" id="' + p + 'Diagram" src="" alt="">' +
-'    <div class="modal-scroll-body">' +
 
 '    <label>Shape</label>' +
 '    <select id="' + p + 'Style" style="display:none;" onchange="onCustomHandStyleChange(\'' + kind + '\')">' +
@@ -143,13 +141,20 @@ function handEditorModalHtml(kind, title) {
 '      </div>' +
 '    </div>' +
 
-'    <div class="checkbox-row" style="margin-top:12px;">' +
-'      <input type="checkbox" id="' + p + 'OutlineEnabled" onchange="onHandSliderInput(\'' + kind + '\')">' +
-'      <label for="' + p + 'OutlineEnabled" style="margin:0;">Outline</label>' +
-'    </div>' +
-'    <label for="' + p + 'OutlineColor">Outline color</label>' +
-'    <select id="' + p + 'OutlineColor" onchange="onHandSliderInput(\'' + kind + '\')">' + schemeColorOptionsHtml('0') + '</select>' +
+'    <label for="' + p + 'OutlineColor" style="margin-top:12px;">Outline</label>' +
+'    <select id="' + p + 'OutlineColor" onchange="onHandSliderInput(\'' + kind + '\')">' + outlineOptionsHtml('off', 'Off') + '</select>' +
+'    <div class="help">Thin or thick outline around this hand, independent of the complications outline.</div>' +
 
+'    <button type="button" class="marker-edit-btn" style="margin-top:8px;" onclick="copyHandConfig(\'' + kind + '\')">Copy ' + HAND_COPY_SOURCE_LABEL[kind] + ' hand settings</button>' +
+
+''
+  );
+}
+
+// Per-hand shadow controls live in the SHADOW tab of the Hands popup (same element ids as before).
+function handShadowBodyHtml(kind) {
+  var p = 'he' + kind.charAt(0).toUpperCase() + kind.slice(1);
+  return (
 '    <div class="checkbox-row" style="margin-top:12px;">' +
 '      <input type="checkbox" id="' + p + 'ShadowEnabled" onchange="onHandSliderInput(\'' + kind + '\')">' +
 '      <label for="' + p + 'ShadowEnabled" style="margin:0;">Shadow</label>' +
@@ -162,23 +167,15 @@ function handEditorModalHtml(kind, title) {
 '      <input type="range" id="' + p + 'ShadowDistance" min="1" max="5" step="1" oninput="onHandSliderInput(\'' + kind + '\')">' +
 '      <button type="button" class="slider-step-btn" onclick="stepSlider(\'' + p + 'ShadowDistance\', 1)">+</button>' +
 '      </div>' +
-'    </div>' +
-
-'    <button type="button" class="marker-edit-btn" style="margin-top:8px;" onclick="copyHandConfig(\'' + kind + '\')">Copy ' + HAND_COPY_SOURCE_LABEL[kind] + ' hand settings</button>' +
-
-'    </div>' +
-'    <div class="modal-footer">' +
-'    <button type="button" onclick="saveHandEditor(\'' + kind + '\')" style="width:100%; box-sizing:border-box; padding:14px; font-size:16px; font-weight:600; color:#fff; background:#ff9200; border:none; border-radius:8px; margin-top:14px;">OK</button>' +
-'    <button type="button" class="modal-cancel-btn" onclick="closeHandEditor(\'' + kind + '\')">Cancel</button>' +
-'    </div>' +
-'  </div>' +
-'</div>'
+'    </div>' 
   );
 }
 
 module.exports = {
+  handShadowBodyHtml: handShadowBodyHtml,
   handHiddenInputsHtml: handHiddenInputsHtml,
+  outlineOptionsHtml: outlineOptionsHtml,
   HAND_COPY_SOURCE: HAND_COPY_SOURCE,
   HAND_COPY_SOURCE_LABEL: HAND_COPY_SOURCE_LABEL,
-  handEditorModalHtml: handEditorModalHtml
+  handEditorBodyHtml: handEditorBodyHtml
 };

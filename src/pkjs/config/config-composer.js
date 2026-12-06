@@ -189,8 +189,24 @@ function composerClientBody() {
     }
     // The result is drawn as it would look on the watch by renderSlotEditPreview()
     // (top of the popup), not as chips.
+    var oddRow = document.getElementById("composerSelOddRow");
+    if (oddRow) {
+      var sid = sel >= 0 ? COMPOSER.items[sel].id : -1;
+      var hasOdd = sel >= 0 && (PRIMITIVE_ODD_PAIRS[sid] !== undefined || PRIMITIVE_ODD_REV[sid] !== undefined);
+      oddRow.style.display = hasOdd ? "" : "none";
+      document.getElementById("composerSelOdd").checked = sel >= 0 && PRIMITIVE_ODD_REV[sid] !== undefined;
+    }
     renderSlotEditPreview();
     composerUpdateAddZoneVisibility();
+  }
+
+  function composerOnOddToggle() {
+    var sel = COMPOSER.selected;
+    if (sel < 0) return;
+    var it = COMPOSER.items[sel], on = document.getElementById("composerSelOdd").checked;
+    if (on && PRIMITIVE_ODD_PAIRS[it.id] !== undefined) it.id = PRIMITIVE_ODD_PAIRS[it.id];
+    else if (!on && PRIMITIVE_ODD_REV[it.id] !== undefined) it.id = PRIMITIVE_ODD_REV[it.id];
+    composerRender();
   }
 
   function composerSelect(idx) {

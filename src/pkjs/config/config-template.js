@@ -352,9 +352,9 @@ function sectionLegendHtml(sectionId, title) {
 // current-preset thumbnail live, the same "computed after render,
 // kept live by the same delegated listeners every other sub-header
 // already uses" pattern as refreshAllSectionSubheaders()).
-function subsectionLegendHtml(id, title, previewHtml) {
+function subsectionLegendHtml(id, title, previewHtml, onclickJs) {
   return (
-'    <div class="subsection-legend" onclick="toggleSubsection(\'' + id + '\')">' +
+'    <div class="subsection-legend" onclick="' + (onclickJs || ('toggleSubsection(\'' + id + '\')')) + '">' +
 '      <span class="subsection-legend-preview" id="subsecpreview-' + id + '">' + (previewHtml || '') + '</span>' +
 '      <span class="subsection-legend-text">' +
 '        <span class="subsection-legend-title">' + esc(title) + '</span>' +

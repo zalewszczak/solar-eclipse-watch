@@ -11,7 +11,7 @@ typedef struct {
   int8_t middle_offset;
   uint8_t secondary_width;
   uint8_t color;
-  bool outline_enabled;
+  uint8_t outline_enabled; // 0 = no outline, 1 = thin, 2 = thick (independent of the complications outline setting)
   uint8_t outline_color;
   bool translucent;
   bool hollow;

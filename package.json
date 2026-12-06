@@ -48,7 +48,8 @@
     "usesPermissions": [
       {
         "name": "Location",
-        "reason": "Reads your position for sunrise and sunset, the sky, eclipse times and local weather. It is never shared or stored beyond your phone."
+        "reason": "Needed to work out the sky (sun, moon, planets, eclipses, sunrise and sunset) for where you are, and because weather plugins require it. It is never shared or stored beyond your phone.",
+        "required": true
       },
       {
         "name": "Calendar",
@@ -107,26 +108,6 @@
         "parameters": {
           "domains": [
             "static.wfonts.com"
-          ]
-        }
-      },
-      {
-        "name": "Internet",
-        "reason": "Opens the donate page from the settings page. Optional.",
-        "required": false,
-        "parameters": {
-          "domains": [
-            "www.paypal.com"
-          ]
-        }
-      },
-      {
-        "name": "Internet",
-        "reason": "Images of the donate button in the settings page. Optional: cosmetic only.",
-        "required": false,
-        "parameters": {
-          "domains": [
-            "www.paypalobjects.com"
           ]
         }
       }

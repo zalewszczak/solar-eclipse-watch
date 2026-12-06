@@ -29,6 +29,20 @@ function pickKey(keys, re, notRe) {
   return null;
 }
 function num(p) { return (p && p.numericValue && typeof p.numericValue.value === 'number') ? p.numericValue.value : null; }
+// Tolerant reader for the battery level: the iOS and Android phone plugins may wrap the number differently
+// (numericValue, a bare number, a numeric string, another shape holding value/percent/level, a nested object).
+function numAny(p, depth) {
+  if (p === null || p === undefined) return null;
+  if (typeof p === 'number') return isNaN(p) ? null : p;
+  if (typeof p === 'string') { var f = parseFloat(p); return isNaN(f) ? null : f; }
+  if (typeof p !== 'object' || (depth || 0) > 3) return null;
+  var n = num(p); if (n !== null) return n;
+  var pref = ['value', 'percent', 'percentage', 'level', 'fraction', 'ratio', 'current', 'text'];
+  var i, r;
+  for (i = 0; i < pref.length; i++) if (p[pref[i]] !== undefined) { r = numAny(p[pref[i]], (depth || 0) + 1); if (r !== null) return r; }
+  for (var k in p) if (p.hasOwnProperty(k) && p[k] && typeof p[k] === 'object') { r = numAny(p[k], (depth || 0) + 1); if (r !== null) return r; }
+  return null;
+}
 function text(p) {
   if (!p) return '';
   if (p.shortText && typeof p.shortText.text === 'string') return p.shortText.text;
@@ -73,6 +87,14 @@ function onPhone(env) {
   var kChg = pickKey(keys, /charging|plugged|power.?connected|is.?charg/i);
   var v = kLevel ? num(props[kLevel]) : null;
   if (v === null && kLevel) { var t = parseFloat(text(props[kLevel])); if (!isNaN(t)) v = t; }
+  if (v === null && kLevel) v = numAny(props[kLevel]);
+  if (v === null && !kLevel) {   // no recognisable name: take the first property that reads as a 0..100 (or 0..1) number
+    for (var ki = 0; ki < keys.length && v === null; ki++) {
+      if (/charg|plug|power|state|status/i.test(keys[ki])) continue;
+      var cand = numAny(props[keys[ki]]);
+      if (cand !== null && cand >= 0 && cand <= 100) { v = cand; kLevel = keys[ki]; }
+    }
+  }
   var pct = 255;
   if (v !== null && !isNaN(v)) {
     if (v > 0 && v <= 1 && Math.floor(v) !== v) v = v * 100;
@@ -142,7 +164,7 @@ function subscribePhone() {
   phoneStatus = { state: 'waiting', message: 'Waiting for the phone plugin...' };
   try {
     phoneSub = Pebble.subscribeToSource({
-      category: 'phone', item: 'phone_state',
+      category: 'phone', item: 'phone_state', limit: 1,
       onData: function (env) { permissions.mark('phone', false); try { onPhone(env); } catch (e) { console.log('eclipz: phone battery parse failed - ' + e.message); } },
       onError: function (err) {
         permissions.mark('phone', !!err && err.code === 'PERMISSION_DENIED');
@@ -158,7 +180,7 @@ function subscribeMusic() {
   musicStatus = { state: 'waiting', message: 'Waiting for the music plugin (Android only)...', props: [] };
   try {
     musicSub = Pebble.subscribeToSource({
-      category: 'music', item: 'track',
+      category: 'music', item: 'track', limit: 1,
       onData: function (env) { permissions.mark('music', false); try { onMusic(env); } catch (e) { console.log('eclipz: music parse failed - ' + e.message); } },
       onError: function (err) {
         var code = err && err.code;

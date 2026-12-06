@@ -373,7 +373,7 @@ rule(PRIM.PRIM_METEOR_SHOWER_NAME, function (c) {
   if (c.s.errorCode) return err(false, 0, c.s.errorCode);
   var a = c.s.a;
   if (isNum(a.meteorIntensity) && a.meteorIntensity > 0 && a.meteorName) {
-    return T(a.meteorName, fd.meteorGradientColorByte(a.meteorIntensity), FORCE);
+    return T(a.meteorName, fd.meteorGradientColorByte(a.meteorIntensity), 0); // 0: follows the colour scheme (gradient only in COLOR)
   }
   return na(false);
 });
@@ -430,10 +430,30 @@ function phoneRule(isIcon) {
 }
 rule(PRIM.PRIM_PHONE_ICON, phoneRule(true));
 rule(PRIM.PRIM_PHONE_BATTERY_TEXT, phoneRule(false));
-rule(PRIM.PRIM_MEDIA_TITLE_TEXT, function (c, aux) { // aux 0 = title, 1 = artist
+// aux: low nibble 0 = title, 1 = artist, 2 = "title - artist"; high nibble = part: 0 first line (ticker when long),
+// 2 / 3 = that line of the text wrapped to 15 characters, 9 = the whole text scrolled on shake.
+function wrapLines15(text) {
+  var words = String(text || '').replace(/\s+/g, ' ').trim().split(' '), lines = [], cur = '';
+  words.forEach(function (w) {
+    while (w.length > 15) { if (cur) { lines.push(cur); cur = ''; } lines.push(w.slice(0, 15)); w = w.slice(15); }
+    if (!w) return;
+    if (!cur) cur = w;
+    else if (cur.length + 1 + w.length <= 15) cur += ' ' + w;
+    else { lines.push(cur); cur = w; }
+  });
+  if (cur) lines.push(cur);
+  return lines;
+}
+rule(PRIM.PRIM_MEDIA_TITLE_TEXT, function (c, aux) {
   var m = c.music || { state: 0, title: '', artist: '' };
-  var t = aux ? m.artist : m.title;
-  return scrollT(t ? t : (m.state ? '--' : 'No music'), WHITE);
+  var mode = aux & 15, part = (aux >> 4) & 15;
+  var t = mode === 2 ? [m.title, m.artist].filter(function (x) { return !!x; }).join(' - ') : (mode === 1 ? m.artist : m.title);
+  if (part >= 2 && part <= 8) {
+    var line = wrapLines15(t)[part - 1];
+    return T(line || ' ', WHITE, MAIN);
+  }
+  var shown = t ? t : (m.state ? '--' : 'No music');
+  return scrollT(shown.length > 45 ? shown.slice(0, 45) : shown, WHITE);
 });
 
 // Calendar (Pebble calendar plugin): the first event that has not ended yet, 24 h clock like the other times.

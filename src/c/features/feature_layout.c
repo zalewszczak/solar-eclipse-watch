@@ -383,12 +383,8 @@ void feature_layout_recompute(FeaturesState *state) {
 #endif
 
 #ifdef PBL_ROUND
-  if (is_analog) { // analog: the four corner slots become two lines on each side by the cut-off
-    round_corner_slot(state, SLOT_CORNER_TL, 0, 52, RSLOT_LEFT);
-    round_corner_slot(state, SLOT_CORNER_TR, 1, 52, RSLOT_RIGHT);
-    round_corner_slot(state, SLOT_CORNER_BL, 2, 184, RSLOT_LEFT);
-    round_corner_slot(state, SLOT_CORNER_BR, 3, 184, RSLOT_RIGHT);
-  }
+  // Round analog: no corner slots (their 45-degree positions make no sense on a circle); the upper, lower, left and
+  // right complication pairs above are the analog layout's slots.
 #else
   // Corners always just draw whatever d->corner_primitive_ids[] says, for
   int16_t top_corner_shift = is_digital_top ? DIGITAL_PANEL_H : 0;

@@ -84,7 +84,7 @@ var DEFS = [
   { ids: [80], title: 'Meteor intensity', grad: grad(function (f) { return gray(90 + 165 * f); }, 8), labels: [[0, 'Weak'], [1, 'Strong']] },
   // ---- phone ----
   { ids: [226, 227], title: 'Phone battery', grad: grad(redGreen, 10), labels: [[0, '0%'], [1, '100%']] },
-  { ids: [220, 221, 222, 223, 224, 225], title: 'Music', segs: [['#00aa00', 'Playing'], ['#aaaaaa', 'Paused']] }
+  { ids: [212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225], title: 'Music', segs: [['#00aa00', 'Playing'], ['#aaaaaa', 'Paused']] }
 ];
 function gray0(f) { return gray(255 * f); }
 

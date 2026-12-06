@@ -167,6 +167,19 @@ function markRefreshDone(lat, lon) {
   setSetting('CACHE_LAST_FETCH_TS', String(Date.now()));
   setSetting('CACHE_LAST_FETCH_LAT', String(lat));
   setSetting('CACHE_LAST_FETCH_LON', String(lon));
+  setSetting('CACHE_LAST_FETCH_NEEDS', optionalSourcesInUse());
+}
+
+// Which optional downloads (air quality, ISS, aurora) the complications need right now. A style or setting that
+// switches one on must fetch it at once instead of waiting for the "fetched recently" shortcut to expire.
+function optionalSourcesInUse() {
+  return [
+    activePrimitiveUsed([primitiveIds.PRIM_AQI_TEXT, primitiveIds.PRIM_AQI_VALUE]) ? 'aqi' : '',
+    (getSetting('CONFIG_SHOW_ISS', 'false') === 'true' ||
+      activePrimitiveUsed([primitiveIds.PRIM_ISS_NEXT_PASS, primitiveIds.PRIM_ISS_ICON])) ? 'iss' : '',
+    (getSetting('CONFIG_AURORA_ENABLED', 'false') === 'true' ||
+      activePrimitiveUsed([primitiveIds.PRIM_AURORA_ICON, primitiveIds.PRIM_AURORA_KP, primitiveIds.PRIM_AURORA_KP_VALUE])) ? 'aurora' : ''
+  ].join(',');
 }
 
 // True if we fetched recently enough (within the user's refresh
@@ -206,6 +219,7 @@ function shouldSkipRefresh(lat, lon) {
   if (!lastTs || isNaN(lastLat) || isNaN(lastLon)) return false;
 
   if (Date.now() - lastTs >= updateIntervalMins() * 60000) return false;
+  if (getSetting('CACHE_LAST_FETCH_NEEDS', '') !== optionalSourcesInUse()) return false;
   if (!locationTriggerActive()) return true;
 
   return haversineKm(lat, lon, lastLat, lastLon) < locationTriggerKm();
@@ -456,6 +470,17 @@ function refreshAndSend(force, resendOnSkip) {
     console.log('eclipse-watch: ' + (result.hasEclipse ? ('eclipse found, type=' + result.type) : 'no eclipse today at this location') +
       '; moon ' + moonPhase.illuminatedPct + '% lit, ' + (moonPhase.waxing ? 'waxing' : 'waning') +
       (meteorShower ? ('; ' + meteorShower.name + ' intensity ' + meteorShower.intensity) : ''));
+
+    // Planets are calculated here on the phone (astronomy/planets.js), never fetched: log what the watch is sent so a
+    // "no planets" report can be told apart from a data problem.
+    try {
+      var nowIdx = 0, bestDt = Infinity;
+      sky.times.forEach(function (t, i) { var dt = Math.abs(t.getTime() - now.getTime()); if (dt < bestDt) { bestDt = dt; nowIdx = i; } });
+      console.log('eclipse-watch: planets now (altitude deg, rise/set): ' + ['mercury', 'venus', 'mars', 'jupiter', 'saturn'].map(function (n) {
+        var rs = riseSet[n];
+        return n + ' ' + (sky[n + 'AltDecideg'][nowIdx] / 10).toFixed(1) + ' ' + (rs.rise ? rs.rise.toTimeString().slice(0, 5) : '--') + '/' + (rs.set ? rs.set.toTimeString().slice(0, 5) : '--');
+      }).join(', '));
+    } catch (e) { console.log('eclipse-watch: planet log failed - ' + e.message); }
 
     // The headline "Clouds X% Vis Y%" stat covers the eclipse window
     // if there is one, otherwise just the next few hours -- separate

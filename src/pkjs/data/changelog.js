@@ -5,7 +5,23 @@
 // Keep every bullet to a few words. The version at index 0 is what the NEW! button pulses for.
 module.exports = [
   { version: '1.5.0', items: [
+    'Hand outlines thin or thick, shadows tab',
+    'Outlines under every icon, all slots',
+    'New data fetched right away',
+    'Meteor follows the color scheme',
+    'Styles list the plugins they need',
+    'Hands popup merged from Modern',
+    'Complication dropdown has categories',
+    'Round big analog: edge slots, no corners',
+    'Round indices and example previews',
+    'Draw-beneath-hands only for big analog',
+    'Odd-state icons are a checkbox',
+    'Icon art centred in its cell',
+    'Plugin errors now say what failed',
+    'PayPal permission removed',
     'Round watch (Pebble Round 2) support',
+    'Android plugin data fetching fixed (source limit)',
+    'Phone battery reader accepts more plugin shapes',
     'Weather, aurora, ISS, air quality and flights via plugins',
     'No direct web services any more (extras plugin 1.1.0)',
     'Color picker: watch colors first, night/day backdrop',

@@ -50,6 +50,7 @@ function classifyError(err) {
   }
   if (msg === 'network error') return { code: ERR_NETWORK, label: 'Network error' };
   if (msg === 'timeout') return { code: ERR_TIMEOUT, label: 'Timeout' };
+  if (/timed out/i.test(msg)) return { code: ERR_TIMEOUT, label: msg };
   // JSON.parse's own SyntaxError, or this app's "unexpected ...
   // response shape" style messages, both mean "got bytes back, but
   // couldn't make sense of them" -- distinguish only cosmetically

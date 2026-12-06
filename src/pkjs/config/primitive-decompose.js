@@ -476,6 +476,14 @@ var PRIMITIVE_LABEL_BY_ID = {};
 PRIMITIVE_PALETTE.forEach(function (g) {
   g.items.forEach(function (it) { PRIMITIVE_LABEL_BY_ID[it.id] = it.label; });
 });
+// Odd-state variants (shown only when they need attention) are a checkbox in the composer, not palette entries.
+var PRIMITIVE_ODD_PAIRS = {};
+PRIMITIVE_ODD_PAIRS[PRIM.PRIM_BATTERY_ICON] = PRIM.PRIM_BATTERY_ODD_ICON;
+PRIMITIVE_ODD_PAIRS[PRIM.PRIM_BLUETOOTH_ICON] = PRIM.PRIM_BLUETOOTH_ODD_ICON;
+PRIMITIVE_ODD_PAIRS[PRIM.PRIM_QUIET_TIME_ICON] = PRIM.PRIM_QUIET_TIME_ODD_ICON;
+Object.keys(PRIMITIVE_ODD_PAIRS).forEach(function (b) {
+  if (PRIMITIVE_LABEL_BY_ID[b]) PRIMITIVE_LABEL_BY_ID[PRIMITIVE_ODD_PAIRS[b]] = PRIMITIVE_LABEL_BY_ID[b].replace(/ \(shows state\)/, '') + ' (only when needed)';
+});
 
 // Zone picker options for parametrized primitives (index == content id - 44,
 // matching feature_timezone_get()'s own table and PRIMITIVE_TRANSPORT_AUX
@@ -782,5 +790,6 @@ module.exports = {
   primitiveAuxSequenceForContent: primitiveAuxSequenceForContent,
   normalizePrimitiveSequence: normalizePrimitiveSequence,
   PRIMITIVE_PALETTE: PRIMITIVE_PALETTE,
-  PRIMITIVE_LABEL_BY_ID: PRIMITIVE_LABEL_BY_ID
+  PRIMITIVE_LABEL_BY_ID: PRIMITIVE_LABEL_BY_ID,
+  PRIMITIVE_ODD_PAIRS: PRIMITIVE_ODD_PAIRS
 };

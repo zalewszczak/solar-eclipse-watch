@@ -34,32 +34,32 @@ static const uint8_t PEBBLE_ICON[62]     = { 0x00, 0x02, 0x04, 0x08, 0x00, 0x00,
   0xFB, 0xF7, 0xED, 0xF8, 0x80, 0x00, 0x00, 0x00, 0x00, 0x80, 0x00, 0x00,
   0x00, 0x00}; 
 
-// Every fixed-shape, right-anchored feature icon: kind, its 3-style resource
-// set, and its x_nudge (how far its right edge sits from icon_x -- unrelated
-// to icon style/size, purely per-glyph visual balance, unchanged from before).
+// Every fixed-shape feature icon: kind, its 3-style resource
+// set. Every icon is drawn at the left edge of its layout box (icon_x); the art is centred inside the PNGs
+// (scripts/center-icon-art.py), so no per-icon offsets are needed.
 // This table plus feature_icon_assets_draw_styled_with_outline() is the
 // entire "generic icon loading" this style overhaul was about: adding an
 // icon or a style is a data row, never new drawing code.
 #define ICON_SET(NAME) ICON_ATLAS_SET(NAME)
-static const struct { uint8_t kind; IconResourceSet set; int16_t x_nudge; } STYLED_ICONS[] = {
-  { 1,  ICON_SET(HEART),           12 },
-  { 2,  ICON_SET(FOOT),             6 },
-  { 5,  ICON_SET(UMBRELLA),        10 },
-  { 6,  ICON_SET(DROPLET),         10 },
-  { 7,  ICON_SET(WIND),            10 },
-  { 8,  ICON_SET(GPS_PIN),          6 },
-  { 9,  ICON_SET(EYE),              6 },
-  { 10, ICON_SET(CLOUD),            6 },
-  { 18, ICON_SET(BED_ARROW_IN),     6 },
-  { 19, ICON_SET(BED_ARROW_OUT),    6 },
-  { 20, ICON_SET(BED_CHECK),        6 },
-  { 21, ICON_SET(BED_CLOCK),        6 },
-  { 22, ICON_SET(BED_CHECK_CLOCK),  6 },
-  { 23, ICON_SET(PLANETS),          6 },
-  { 24, ICON_SET(SATURN_RING),      6 },
-  { 25, ICON_SET(ISS),              6 },
-  { 26, ICON_SET(AURORA),           6 },
-  { 28, ICON_SET(REFRESH),          6 },
+static const struct { uint8_t kind; IconResourceSet set; } STYLED_ICONS[] = {
+  { 1,  ICON_SET(HEART) },
+  { 2,  ICON_SET(FOOT) },
+  { 5,  ICON_SET(UMBRELLA) },
+  { 6,  ICON_SET(DROPLET) },
+  { 7,  ICON_SET(WIND) },
+  { 8,  ICON_SET(GPS_PIN) },
+  { 9,  ICON_SET(EYE) },
+  { 10, ICON_SET(CLOUD) },
+  { 18, ICON_SET(BED_ARROW_IN) },
+  { 19, ICON_SET(BED_ARROW_OUT) },
+  { 20, ICON_SET(BED_CHECK) },
+  { 21, ICON_SET(BED_CLOCK) },
+  { 22, ICON_SET(BED_CHECK_CLOCK) },
+  { 23, ICON_SET(PLANETS) },
+  { 24, ICON_SET(SATURN_RING) },
+  { 25, ICON_SET(ISS) },
+  { 26, ICON_SET(AURORA) },
+  { 28, ICON_SET(REFRESH) },
 };
 
 // Left-anchored (not right-anchored like STYLED_ICONS above) single-state
@@ -80,13 +80,24 @@ void feature_icons_draw_render_icon(GContext *ctx, uint8_t icon_kind, int16_t ic
                                     bool icon_flag, GColor color, GColor color2,
                                     int16_t icon_x, int16_t box_y, int16_t row_height,
                                     uint8_t outline_style, uint8_t icon_style) {
+  feature_icons_draw_render_icon_phase(ctx, icon_kind, icon_extra, icon_flag, color, color2, icon_x, box_y,
+                                       row_height, outline_style, icon_style, 0);
+}
+
+// phase: 0 outline + art, 1 outline only, 2 art only (see feature_icon_assets_set_phase).
+void feature_icons_draw_render_icon_phase(GContext *ctx, uint8_t icon_kind, int16_t icon_extra,
+                                          bool icon_flag, GColor color, GColor color2,
+                                          int16_t icon_x, int16_t box_y, int16_t row_height,
+                                          uint8_t outline_style, uint8_t icon_style, uint8_t phase) {
   GColor outline_color = feature_render_contrasting_outline_color(color);
-  bool do_outline = outline_style != 0;
+  bool do_outline = outline_style != 0 && phase != 2;
+  bool do_fill = phase != 1;
+  feature_icon_assets_set_phase(phase);
   const GPoint *offs = NULL; int offs_n = 0;
   if (do_outline) feature_icon_assets_get_outline_offsets(outline_style, &offs, &offs_n);
   for (size_t i = 0; i < sizeof(STYLED_ICONS) / sizeof(STYLED_ICONS[0]); i++) {
     if (STYLED_ICONS[i].kind != icon_kind) continue;
-    GPoint pos = GPoint(icon_x - ICON_WIDTH + STYLED_ICONS[i].x_nudge, ICON_TOP(box_y, row_height));
+    GPoint pos = GPoint(icon_x, ICON_TOP(box_y, row_height));
     feature_icon_assets_draw_styled_with_outline(ctx, pos, &STYLED_ICONS[i].set, icon_style,
                                                  outline_style, outline_color, color, ICON_DRAW_W, ICON_DRAW_H);
     return;
@@ -102,7 +113,7 @@ void feature_icons_draw_render_icon(GContext *ctx, uint8_t icon_kind, int16_t ic
           feature_vector_icons_battery(ctx, GPoint(pos.x + offs[i].x, pos.y + offs[i].y), oc, 0);
         }
       }
-      feature_vector_icons_battery(ctx, pos, c, icon_extra);
+      if (do_fill) feature_vector_icons_battery(ctx, pos, c, icon_extra);
       return;
     }
     case 4: { // moon phase
@@ -115,7 +126,7 @@ void feature_icons_draw_render_icon(GContext *ctx, uint8_t icon_kind, int16_t ic
           graphics_fill_circle(ctx, GPoint(center.x + offs[i].x, center.y + offs[i].y), moon_r);
         }
       }
-      celestial_draw_moon_phase(ctx, clip, center, moon_r, (uint8_t)icon_extra, icon_flag, color);
+      if (do_fill) celestial_draw_moon_phase(ctx, clip, center, moon_r, (uint8_t)icon_extra, icon_flag, color);
       return;
     }
     case 11: { // sunrise/sunset glyph -- a plain styled image (see resources/images/<style>/
@@ -141,9 +152,11 @@ void feature_icons_draw_render_icon(GContext *ctx, uint8_t icon_kind, int16_t ic
         graphics_draw_line(ctx, GPoint(p1.x - 1, p1.y), GPoint(p2.x + 1, p2.y));
         graphics_draw_line(ctx, GPoint(p1.x, p1.y - 1), GPoint(p2.x, p2.y - 1));
       }
-      feature_icon_assets_draw_tiny(ctx, pos, PEBBLE_ICON, 10, 40, c);
-      graphics_context_set_stroke_color(ctx, c);
-      graphics_draw_line(ctx, p1, p2);
+      if (do_fill) {
+        feature_icon_assets_draw_tiny(ctx, pos, PEBBLE_ICON, 10, 40, c);
+        graphics_context_set_stroke_color(ctx, c);
+        graphics_draw_line(ctx, p1, p2);
+      }
       return;
     }
     case 14: { // weather condition icon -- style picked in settings (simple/hollow/full color),
@@ -159,7 +172,7 @@ void feature_icons_draw_render_icon(GContext *ctx, uint8_t icon_kind, int16_t ic
     case 15: case 16: case 17: case 31: case 32: case 38: case 39: { // vector glyphs: pressure trend, wind direction,
                       // altitude mountain, phone (extra = charge, flag = unknown), music state, calories, calendar
       GPoint pos = GPoint(icon_x, box_y + (row_height - 12) / 2);
-      for (int i = -1; i < (do_outline ? offs_n : 0); i++) {
+      for (int i = (do_fill ? -1 : 0); i < (do_outline ? offs_n : 0); i++) {
         GPoint p = i < 0 ? pos : GPoint(pos.x + offs[i].x, pos.y + offs[i].y);
         GColor c = i < 0 ? color : outline_color;
         switch (icon_kind) {
@@ -175,7 +188,7 @@ void feature_icons_draw_render_icon(GContext *ctx, uint8_t icon_kind, int16_t ic
       return;
     }
     case 34: { // media progress bar (extra = percent, flag = length unknown)
-      feature_vector_icons_progress_bar(ctx, GPoint(icon_x, box_y + (row_height - 5) / 2), 28, icon_extra, icon_flag, color);
+      if (do_fill) feature_vector_icons_progress_bar(ctx, GPoint(icon_x, box_y + (row_height - 5) / 2), 28, icon_extra, icon_flag, color);
       return;
     }
     case 13: { // bluetooth -- own case rather than the generic STYLED_ICONS
@@ -185,7 +198,7 @@ void feature_icons_draw_render_icon(GContext *ctx, uint8_t icon_kind, int16_t ic
                                                    outline_style, outline_color, color, ICON_DRAW_W, ICON_DRAW_H);
       // Disconnected: Simple/Hollow already turn red through `color`; the Full color
       // art keeps its own colors, so it gets a red X across it.
-      if (icon_flag && icon_style == 2) {
+      if (icon_flag && icon_style == 2 && (do_outline || do_fill)) {
         GPoint a = GPoint(pos.x + 3, pos.y + 3), b = GPoint(pos.x + 12, pos.y + 12);
         GPoint c = GPoint(pos.x + 12, pos.y + 3), d = GPoint(pos.x + 3, pos.y + 12);
         if (do_outline) {
@@ -194,10 +207,12 @@ void feature_icons_draw_render_icon(GContext *ctx, uint8_t icon_kind, int16_t ic
           graphics_draw_line(ctx, a, b);
           graphics_draw_line(ctx, c, d);
         }
-        graphics_context_set_stroke_color(ctx, GColorRed);
-        graphics_context_set_stroke_width(ctx, 2);
-        graphics_draw_line(ctx, a, b);
-        graphics_draw_line(ctx, c, d);
+        if (do_fill) {
+          graphics_context_set_stroke_color(ctx, GColorRed);
+          graphics_context_set_stroke_width(ctx, 2);
+          graphics_draw_line(ctx, a, b);
+          graphics_draw_line(ctx, c, d);
+        }
         graphics_context_set_stroke_width(ctx, 1);
       }
       return;
@@ -211,8 +226,10 @@ void feature_icons_draw_render_icon(GContext *ctx, uint8_t icon_kind, int16_t ic
           else feature_vector_icons_compass(ctx, shifted, icon_extra, outline_color, outline_color);
         }
       }
-      if (icon_flag) feature_vector_icons_compass_sleep(ctx, pos, color);
-      else feature_vector_icons_compass(ctx, pos, icon_extra, color, color2);
+      if (do_fill) {
+        if (icon_flag) feature_vector_icons_compass_sleep(ctx, pos, color);
+        else feature_vector_icons_compass(ctx, pos, icon_extra, color, color2);
+      }
       return;
     }
     case 29: { // Quiet Time -- speaker / crossed-out speaker (icon_flag: true = active/muted).
@@ -259,11 +276,11 @@ uint8_t feature_icons_weather_category(uint8_t weather_condition, uint8_t cloud_
 
 // Widths include the fixed 5px gap after the icon. Keeping this as a compact
 static const uint8_t s_icon_plus_gap_width[40] = {
-  [1] = 15, [2] = 15, [3] = 13, [4] = 21,
-  [5] = 15, [6] = 15, [7] = 15, [8] = 15, [9] = 15, [10] = 15,
-  [11] = 22, [13] = 15, [14] = 20, [15] = 12, [16] = 14, [17] = 20,
-  [18] = 15, [19] = 15, [20] = 15, [21] = 15, [22] = 15, [23] = 15,
-  [24] = 15, [25] = 15, [26] = 15, [27] = 21, [28] = 15, [29] = 20,
+  [1] = 20, [2] = 20, [3] = 13, [4] = 21,
+  [5] = 20, [6] = 20, [7] = 20, [8] = 20, [9] = 20, [10] = 20,
+  [11] = 22, [13] = 20, [14] = 20, [15] = 12, [16] = 14, [17] = 20,
+  [18] = 20, [19] = 20, [20] = 20, [21] = 20, [22] = 20, [23] = 20,
+  [24] = 20, [25] = 20, [26] = 20, [27] = 21, [28] = 20, [29] = 20,
   // Half-icon (see case 30 above): only its left 8px has content, so it
   // gets roughly half of kind 14's (the weather icon it always precedes)
   // own 20 here, not a full icon's worth -- that's the actual point of

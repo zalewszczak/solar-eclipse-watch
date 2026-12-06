@@ -98,7 +98,7 @@ typedef struct {
     uint8_t corner_font;     // feature text font ID.
     uint8_t center_circle_radius; // 0 disables the center circle.
     uint8_t center_circle_color; // 0=main, 1=accent, 2=background.
-    uint8_t center_circle_outline; // 0=none, else outline colour + 1 (1=main, 2=accent, 3=background).
+    uint8_t center_circle_outline; // 0=none, else outline colour + 1 (1=main, 2=accent, 3=background); +3 for a thick outline (4..6).
     bool bitmap_marker_transparent; // transparent bitmap markers; also drives Big Digital's digit-bitmap transparency.
     uint8_t custom_hour_marker_inner_thickness;
     uint8_t custom_second_marker_inner_thickness;

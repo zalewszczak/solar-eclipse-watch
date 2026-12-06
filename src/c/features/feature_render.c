@@ -71,7 +71,7 @@ void feature_render_draw_slot(GContext *ctx, GRect bounds, const FeatureSlot *sl
     else box_x -= slot->middle_inset;
   }
 
-  if (slot->draw_pill) {
+  if (slot->draw_pill && feature_draw_phase() != FEATURE_PHASE_FILL) {
     graphics_context_set_fill_color(ctx, slot->pill_bg);
     // Hug the content: pill spans the laid-out feature width plus padding.
     // Horizontal padding per side: rounded ends (~7px) plus an 8px buffer so
@@ -83,7 +83,7 @@ void feature_render_draw_slot(GContext *ctx, GRect bounds, const FeatureSlot *sl
     for (int i = 0; i < slot->primitives.count; i++) {
       const PrimitiveInstance *it = &slot->primitives.items[i];
       if (it->width <= 0) continue;
-      int16_t vis = (it->kind == PRIMITIVE_KIND_ICON) ? FEATURE_ICON_WIDTH
+      int16_t vis = (it->kind == PRIMITIVE_KIND_ICON) ? (it->width > FEATURE_ICON_WIDTH ? it->width - 1 : FEATURE_ICON_WIDTH)
                   : (it->kind == PRIMITIVE_KIND_SPACE ? 0 : it->width - 2);
       if (vis <= 0) continue;
       if (first_x < 0) first_x = it->x_offset;

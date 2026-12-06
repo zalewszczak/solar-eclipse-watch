@@ -50,8 +50,8 @@ test('battery saver reduces the seconds cost', () => {
 });
 
 test('thick outline costs more than thin', () => {
-  const thin = run({ CONFIG_HAND_HOUR_OUTLINE_ENABLED: 'true', CONFIG_OUTLINE_ENABLED: '1' });
-  const thick = run({ CONFIG_HAND_HOUR_OUTLINE_ENABLED: 'true', CONFIG_OUTLINE_ENABLED: '2' });
+  const thin = run({ CONFIG_HAND_HOUR_OUTLINE_ENABLED: 'true' });
+  const thick = run({ CONFIG_HAND_HOUR_OUTLINE_ENABLED: 'thick' });
   assert.ok(row(thick, 'hand_outline').raw > row(thin, 'hand_outline').raw);
 });
 
